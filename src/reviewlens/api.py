@@ -367,6 +367,18 @@ def api_neighbours(word: str, k: int = 10):
     return {"word": word.lower().strip(), **out, "in_vocab": bool(out["cbow"])}
 
 
+@app.get("/api/embeddings/map")
+def api_embedding_map(kind: str = "skipgram", word: str = "", k: int = 10):
+    """Base map + the query word and its neighbours projected onto the same PCA axes."""
+    if kind not in ("cbow", "skipgram"):
+        raise HTTPException(400, "kind must be cbow or skipgram")
+    meta = _json("embeddings.json") or {}
+    base = [p["word"] for p in meta.get("map", {}).get(kind, [])]
+    model_ = w2v(kind)
+    extra = [word.lower().strip()] + [n["word"] for n in embeddings.neighbours(model_, word, k)] if word else []
+    return {"points": embeddings.projection(model_, base, extra)}
+
+
 @app.get("/api/embeddings/analogy")
 def api_analogy(positive: str, negative: str = "", kind: str = "skipgram"):
     pos = [w.strip().lower() for w in positive.split(",") if w.strip()]

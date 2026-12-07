@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search as SearchIcon } from "lucide-react";
 import { get } from "../api";
 import { useAction, useApi } from "../useApi";
@@ -9,12 +9,36 @@ type P = { word: string; x: number; y: number };
 const C_CBOW = "#257de0";
 const C_SG = "#6a4ce2";
 
-function EmbeddingMap({ points, highlight, onPick }: { points: P[]; highlight: Set<string>; onPick: (w: string) => void }) {
+function EmbeddingMap({ points, highlight, query, color, onPick }: { points: P[]; highlight: Set<string>; query?: string; color: string; onPick: (w: string) => void }) {
   const [hover, setHover] = useState<string | null>(null);
   const W = 760, H = 480, pad = 28;
   const sx = (x: number) => pad + ((x + 1) / 2) * (W - pad * 2);
   const sy = (y: number) => pad + ((1 - y) / 2) * (H - pad * 2);
   const active = highlight.size > 0;
+  // greedy label placement: try right, left, above, below; skip a label if every slot collides
+  const placed = useMemo(() => {
+    const boxes: { x: number; y: number; w: number; h: number }[] = [];
+    const pos = new Map<string, { x: number; y: number; anchor: "start" | "end" }>();
+    const hits = points.filter((p) => highlight.has(p.word)).sort((a, b) => (a.word === query ? -1 : b.word === query ? 1 : 0));
+    for (const p of hits) {
+      const cx = sx(p.x), cy = sy(p.y), w = p.word.length * 7.2 + 4, h = 15;
+      const cands = [
+        { x: cx + 7, y: cy + 4, anchor: "start" as const, bx: cx + 6 },
+        { x: cx - 7, y: cy + 4, anchor: "end" as const, bx: cx - 6 - w },
+        { x: cx - w / 2, y: cy - 9, anchor: "start" as const, bx: cx - w / 2 },
+        { x: cx - w / 2, y: cy + 18, anchor: "start" as const, bx: cx - w / 2 },
+      ];
+      for (const c of cands) {
+        const box = { x: c.bx, y: c.y - 11, w, h };
+        if (!boxes.some((b) => box.x < b.x + b.w && box.x + box.w > b.x && box.y < b.y + b.h && box.y + box.h > b.y)) {
+          boxes.push(box);
+          pos.set(p.word, { x: c.x, y: c.y, anchor: c.anchor });
+          break;
+        }
+      }
+    }
+    return pos;
+  }, [points, highlight, query]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full select-none">
       <rect x={0} y={0} width={W} height={H} rx={14} fill="#fafafb" />
@@ -27,11 +51,14 @@ function EmbeddingMap({ points, highlight, onPick }: { points: P[]; highlight: S
         return (
           <g key={p.word} onMouseEnter={() => setHover(p.word)} onMouseLeave={() => setHover(null)} onClick={() => onPick(p.word)} className="cursor-pointer">
             <circle cx={sx(p.x)} cy={sy(p.y)} r={12} fill="transparent" />
-            <circle cx={sx(p.x)} cy={sy(p.y)} r={hi ? 4.5 : 3} fill={hi ? "#111318" : "#9aa0ac"} stroke="#fafafb" strokeWidth={2} opacity={dim ? 0.35 : 1} />
-            {(hi || hv || !active) && (
-              <text x={sx(p.x) + 6} y={sy(p.y) + 3.5} fontSize={hi || hv ? 12.5 : 10} fontWeight={hi || hv ? 600 : 400}
-                fill={hi || hv ? "#111318" : "#8a8f9b"} opacity={!active && !hv ? 0.75 : 1}>{p.word}</text>
-            )}
+            <circle cx={sx(p.x)} cy={sy(p.y)} r={p.word === query ? 6 : hi ? 4.5 : 3} fill={p.word === query ? "#111318" : hi ? color : "#9aa0ac"} stroke="#fafafb" strokeWidth={2} opacity={dim ? 0.3 : 1} />
+            {hi && placed.has(p.word) ? (
+              <text x={placed.get(p.word)!.x} y={placed.get(p.word)!.y} textAnchor={placed.get(p.word)!.anchor} fontSize={12.5} fontWeight={600}
+                fill="#111318" paintOrder="stroke" stroke="#fafafb" strokeWidth={3}>{p.word}</text>
+            ) : hv || (!active && !hi) ? (
+              <text x={sx(p.x) + 6} y={sy(p.y) + 3.5} fontSize={hv ? 12.5 : 10} fontWeight={hv ? 600 : 400}
+                fill={hv ? "#111318" : "#8a8f9b"} opacity={!active && !hv ? 0.75 : 1}>{p.word}</text>
+            ) : null}
           </g>
         );
       })}
@@ -47,6 +74,12 @@ export default function Embeddings() {
   const [pos, setPos] = useState("bad, great");
   const [neg, setNeg] = useState("good");
   const an = useAction((p: string, n: string) => get(`/embeddings/analogy?positive=${encodeURIComponent(p)}&negative=${encodeURIComponent(n)}`));
+
+  const [points, setPoints] = useState<P[] | null>(null);
+  useEffect(() => {
+    const w = nb.data?.in_vocab ? nb.data.word : "";
+    get(`/embeddings/map?kind=${mapKind}&word=${encodeURIComponent(w)}`).then((d) => setPoints(d.points)).catch(() => setPoints(null));
+  }, [mapKind, nb.data]);
 
   const lookup = (w: string) => { const x = w.trim().toLowerCase(); if (x) { setWord(x); nb.run(x); } };
   const highlight = useMemo(() => {
@@ -101,9 +134,9 @@ export default function Embeddings() {
 
           <div className="grid gap-6 lg:grid-cols-3">
             <Card className="lg:col-span-2">
-              <CardTitle title="Embedding map" subtitle="The 260 most frequent content words projected to 2-D with PCA. Click a word to inspect it."
+              <CardTitle title="Embedding map" subtitle="The 260 most frequent content words projected to 2-D with PCA; a looked-up word and its neighbours are placed on the same axes. Click any word."
                 right={<Segmented size="sm" value={mapKind} onChange={setMapKind} options={[{ value: "cbow", label: "CBOW" }, { value: "skipgram", label: "Skip-gram" }]} />} />
-              <EmbeddingMap points={meta.data.map[mapKind]} highlight={highlight} onPick={lookup} />
+              <EmbeddingMap points={points ?? meta.data.map[mapKind]} highlight={highlight} query={nb.data?.word} color={mapKind === "cbow" ? C_CBOW : C_SG} onPick={lookup} />
             </Card>
             <Card>
               <CardTitle title="Vector arithmetic" subtitle="Analogies with Skip-gram vectors: add the positive words, subtract the negative ones" />

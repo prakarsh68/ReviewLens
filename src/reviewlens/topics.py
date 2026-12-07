@@ -25,9 +25,15 @@ TOPIC_STOPWORDS = {
 }
 
 
+TOPIC_STOPWORDS |= {
+    "guy", "interest", "audience", "viewer", "leave", "live", "world", "screen", "picture", "line",
+    "write", "script", "star", "fan", "classic", "happen", "name", "saw", "watch", "ca", "wo",
+}
+
+
 def _vec_kwargs():
     return dict(tokenizer=str.split, lowercase=False, token_pattern=None,
-                stop_words=sorted(TOPIC_STOPWORDS), min_df=15, max_df=0.3, max_features=8000)
+                stop_words=sorted(TOPIC_STOPWORDS), min_df=20, max_df=0.3, max_features=6000)
 
 
 def top_terms(components: np.ndarray, names: np.ndarray, n: int = 10) -> list[list[tuple[str, float]]]:
@@ -65,11 +71,12 @@ class LSAModel:
 
 
 class LDAModel:
-    def __init__(self, n_topics: int = 10, max_iter: int = 15):
+    def __init__(self, n_topics: int = 10, max_iter: int = 30):
         self.vectorizer = CountVectorizer(**_vec_kwargs())
+        # batch variational Bayes: slower than online updates but far more stable topics
         self.lda = LatentDirichletAllocation(
-            n_components=n_topics, learning_method="online", max_iter=max_iter,
-            batch_size=512, random_state=RANDOM_STATE, n_jobs=-1,
+            n_components=n_topics, learning_method="batch", max_iter=max_iter,
+            random_state=RANDOM_STATE, n_jobs=-1,
             doc_topic_prior=0.1, topic_word_prior=0.01,
         )
 
@@ -101,50 +108,44 @@ def coherence(topic_words: list[list[str]], texts: list[list[str]], measure: str
     return float(cm.get_coherence())
 
 
-# Hand-written topic names (Phase 5: "name topics by hand"). A topic gets the first name whose
-# anchor word appears in its top terms, so the names survive retraining with a different seed or k.
-TOPIC_NAMES: list[tuple[str, str]] = [
-    ("horror", "Horror & creature features"),
-    ("comedy", "Comedy & laughs"),
-    ("war", "War & westerns"),
-    ("murder", "Crime & thrillers"),
-    ("cop", "Crime & thrillers"),
-    ("romantic", "Romance & drama"),
-    ("romance", "Romance & drama"),
-    ("book", "Adaptations & TV"),
-    ("novel", "Adaptations & TV"),
-    ("waste", "Weak scripts & wasted time"),
-    ("worst", "Weak scripts & wasted time"),
-    ("production", "Style, sound & production"),
-    ("camera", "Style, sound & production"),
-    ("relationship", "Life & relationships"),
-    ("human", "Life & relationships"),
-    ("kid", "Family, kids & coming of age"),
-    ("girl", "Family, kids & coming of age"),
-    ("action", "Action & adventure"),
-    ("music", "Music & musicals"),
-    ("song", "Music & musicals"),
-    ("animation", "Animation"),
-    ("documentary", "Documentary"),
-]
+# Hand-written topic names (Phase 5: "name topics by hand"). Each topic takes the unused name whose
+# anchor word ranks highest among its top terms, so names survive retraining with another seed or k.
+TOPIC_NAMES: dict[str, list[str]] = {
+    "Horror": ["horror", "zombie", "vampire", "gore", "scary"],
+    "Comedy & laughs": ["comedy", "funny", "laugh", "joke"],
+    "War & history": ["war", "soldier", "history", "documentary"],
+    "Westerns": ["western", "cowboy"],
+    "Crime & thrillers": ["murder", "police", "cop", "crime", "killer", "thriller"],
+    "Romance": ["romantic", "romance"],
+    "Sci-fi & space": ["alien", "space", "planet", "sci-fi"],
+    "TV & animation": ["season", "episode", "tv", "cartoon", "animation", "series"],
+    "Books & adaptations": ["book", "novel", "read"],
+    "Weak scripts & wasted time": ["waste", "worst", "awful", "terrible"],
+    "Style & production": ["production", "camera", "cinematography", "style"],
+    "Family & parenthood": ["family", "father", "mother", "child", "kid", "parent"],
+    "Women, teens & sexuality": ["girl", "woman", "sex", "school"],
+    "Action": ["action", "fight", "martial", "hero"],
+    "Music & musicals": ["music", "song", "dance", "musical", "sing"],
+}
 
 
 def auto_label(words: list[str], n: int = 3) -> str:
     return " · ".join(words[:n])
 
 
-def name_topics(term_lists: list[list[str]], top: int = 6) -> list[str]:
-    """Assign each topic a unique human name from TOPIC_NAMES, falling back to its top words."""
+def name_topics(term_lists: list[list[str]], top: int = 5) -> list[str]:
+    """Give each topic a unique human name from TOPIC_NAMES, falling back to its top words."""
     used: set[str] = set()
     names = []
     for words in term_lists:
-        name = None
-        for anchor, label in TOPIC_NAMES:
-            if anchor in words[:top] and label not in used:
-                name = label
-                break
-        if name is None:
-            name = auto_label(words).capitalize()
+        best, best_rank = None, top
+        for label, anchors in TOPIC_NAMES.items():
+            if label in used:
+                continue
+            for a in anchors:
+                if a in words[:top] and words.index(a) < best_rank:
+                    best, best_rank = label, words.index(a)
+        name = best or auto_label(words).capitalize()
         used.add(name)
         names.append(name)
     return names

@@ -171,8 +171,12 @@ def build_classifiers(df: pd.DataFrame) -> dict:
 
 
 # --------------------------------------------------------------------- Phase 5
-def build_topics(df: pd.DataFrame, k_values=(5, 8, 10, 15), chosen: int | None = None) -> dict:
-    """Sweeps k and keeps the LDA model with the highest c_v coherence (unless `chosen` is given)."""
+def build_topics(df: pd.DataFrame, k_values=(5, 8, 10, 15), chosen: int | None = 10) -> dict:
+    """Sweeps k and reports c_v coherence for each.
+
+    Coherence differences between k values are small (about +-0.03 run to run), so k=10 is kept
+    by default as a readable number of themes; pass chosen=None to keep the most coherent k.
+    """
     log("Phase 5 - topic models (LSA + LDA) and coherence")
     docs_df = df.sample(min(20000, len(df)), random_state=config.RANDOM_STATE)
     docs = docs_df["tokens"].tolist()

@@ -87,7 +87,7 @@ export function Segmented<T extends string>({ value, onChange, options, size = "
           key={o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            "rounded-md font-medium transition-all",
+            "whitespace-nowrap rounded-md font-medium transition-all",
             size === "md" ? "px-3.5 py-1.5 text-[13px]" : "px-2.5 py-1 text-[12px]",
             value === o.value ? "bg-white text-ink shadow-[0_1px_2px_rgba(16,18,24,0.08)]" : "text-muted hover:text-ink",
           )}

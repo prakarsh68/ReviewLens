@@ -120,7 +120,7 @@ export default function Models() {
 
         {deepNames.length > 0 && (
           <Card>
-            <CardTitle title="Training curves" subtitle={`Keras, Adam, batch 128, early stopping on validation loss (patience 1). Vocabulary ${num(data.deep_config?.vocab_size)}, sequences padded to ${data.deep_config?.max_len}.`}
+            <CardTitle title="Training curves" subtitle={`Keras, Adam, batch 128, early stopping on validation loss (patience 2, best weights restored). Vocabulary ${num(data.deep_config?.vocab_size)}, sequences padded to ${data.deep_config?.max_len}.`}
               right={<Segmented size="sm" value={curve} onChange={setCurve} options={[{ value: "accuracy", label: "Accuracy" }, { value: "loss", label: "Loss" }]} />} />
             <div className="grid gap-6 md:grid-cols-2">
               {deepNames.map((n) => {

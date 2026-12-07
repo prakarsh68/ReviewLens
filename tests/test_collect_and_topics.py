@@ -26,6 +26,6 @@ def test_extract_reviews_with_and_without_selector():
 
 def test_topic_names_are_unique():
     names = name_topics([["horror", "blood"], ["gore", "horror"], ["war", "soldier"]])
-    assert names[0] == "Horror & creature features"
-    assert names[2] == "War & westerns"
+    assert names[0] == "Horror"
+    assert names[2] == "War & history"
     assert len(set(names)) == 3

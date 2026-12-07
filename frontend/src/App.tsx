@@ -1,20 +1,20 @@
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   BarChart3, BookOpen, Boxes, FileSearch, Gauge, Layers, Menu, Network, ScanText, Sparkles, Type, UploadCloud, X,
 } from "lucide-react";
 import { get } from "./api";
-import { cx } from "./components/ui";
-import Overview from "./pages/Overview";
-import Analyze from "./pages/Analyze";
-import DataStudio from "./pages/DataStudio";
-import Explorer from "./pages/Explorer";
-import Search from "./pages/Search";
-import Topics from "./pages/Topics";
-import Autocomplete from "./pages/Autocomplete";
-import Embeddings from "./pages/Embeddings";
-import Models from "./pages/Models";
-import Methodology from "./pages/Methodology";
+import { cx, LoadingBlock } from "./components/ui";
+const Overview = lazy(() => import("./pages/Overview"));
+const Analyze = lazy(() => import("./pages/Analyze"));
+const DataStudio = lazy(() => import("./pages/DataStudio"));
+const Explorer = lazy(() => import("./pages/Explorer"));
+const Search = lazy(() => import("./pages/Search"));
+const Topics = lazy(() => import("./pages/Topics"));
+const Autocomplete = lazy(() => import("./pages/Autocomplete"));
+const Embeddings = lazy(() => import("./pages/Embeddings"));
+const Models = lazy(() => import("./pages/Models"));
+const Methodology = lazy(() => import("./pages/Methodology"));
 
 const NAV = [
   { group: "Workspace", items: [
@@ -121,6 +121,7 @@ export default function App() {
       )}
       <main className="lg:pl-[248px]">
         <div key={loc.pathname} className="fade-up mx-auto max-w-[1240px] px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
+          <Suspense fallback={<LoadingBlock rows={3} />}>
           <Routes>
             <Route path="/" element={<Overview />} />
             <Route path="/analyze" element={<Analyze />} />
@@ -134,6 +135,7 @@ export default function App() {
             <Route path="/methodology" element={<Methodology />} />
             <Route path="*" element={<Overview />} />
           </Routes>
+          </Suspense>
           <footer className="mt-16 border-t border-line pt-6 text-[12px] text-subtle">
             ReviewLens · NLP &amp; Text Mining (Chapter 7) · IMDB 50k movie reviews
           </footer>
