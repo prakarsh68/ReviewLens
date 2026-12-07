@@ -1,0 +1,22 @@
+{
+ "parse": {
+  "title": "Northern Lights (2024 film)",
+  "sections": [
+   {
+    "index": "1",
+    "line": "Plot",
+    "anchor": "Plot"
+   },
+   {
+    "index": "4",
+    "line": "Reception",
+    "anchor": "Reception"
+   },
+   {
+    "index": "5",
+    "line": "Critical response",
+    "anchor": "Critical_response"
+   }
+  ]
+ }
+}

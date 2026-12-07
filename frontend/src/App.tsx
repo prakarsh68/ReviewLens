@@ -1,11 +1,14 @@
-import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import {
-  BarChart3, BookOpen, Boxes, FileSearch, Gauge, Layers, Menu, Network, ScanText, Sparkles, Type, UploadCloud, X,
+  BarChart3, BookOpen, Clapperboard, FileSearch, Home, LayoutGrid, Layers, Menu, Network, ScanText, Sparkles, Type, UploadCloud, X,
 } from "lucide-react";
 import { get } from "./api";
-import { cx, LoadingBlock } from "./components/ui";
-const Overview = lazy(() => import("./pages/Overview"));
+import { cx, LoadingBlock, Logo, ThemeToggle } from "./components/ui";
+
+const Landing = lazy(() => import("./pages/Landing"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Movies = lazy(() => import("./pages/Movies"));
 const Analyze = lazy(() => import("./pages/Analyze"));
 const DataStudio = lazy(() => import("./pages/DataStudio"));
 const Explorer = lazy(() => import("./pages/Explorer"));
@@ -17,28 +20,31 @@ const Models = lazy(() => import("./pages/Models"));
 const Methodology = lazy(() => import("./pages/Methodology"));
 
 const NAV = [
-  { group: "Workspace", items: [
-    { to: "/", label: "Overview", icon: Gauge },
-    { to: "/analyze", label: "Analyze a review", icon: Sparkles },
-    { to: "/studio", label: "Data studio", icon: UploadCloud },
+  { group: null, items: [
+    { to: "/app", label: "Dashboard", icon: LayoutGrid },
+    { to: "/app/movies", label: "Movie reviews", icon: Clapperboard, badge: "Live" },
+  ]},
+  { group: "Analyze", items: [
+    { to: "/app/analyze", label: "Single review", icon: Sparkles },
+    { to: "/app/studio", label: "Data studio", icon: UploadCloud },
   ]},
   { group: "Explore", items: [
-    { to: "/explorer", label: "Text explorer", icon: ScanText },
-    { to: "/search", label: "Similar reviews", icon: FileSearch },
-    { to: "/topics", label: "Topics", icon: Layers },
+    { to: "/app/explorer", label: "Text explorer", icon: ScanText },
+    { to: "/app/search", label: "Similar reviews", icon: FileSearch },
+    { to: "/app/topics", label: "Topics", icon: Layers },
   ]},
   { group: "Language", items: [
-    { to: "/autocomplete", label: "Autocomplete", icon: Type },
-    { to: "/embeddings", label: "Word embeddings", icon: Network },
+    { to: "/app/autocomplete", label: "Autocomplete", icon: Type },
+    { to: "/app/embeddings", label: "Word embeddings", icon: Network },
   ]},
   { group: "Evaluate", items: [
-    { to: "/models", label: "Models", icon: BarChart3 },
-    { to: "/methodology", label: "Methodology", icon: BookOpen },
+    { to: "/app/models", label: "Models", icon: BarChart3 },
+    { to: "/app/methodology", label: "Methodology", icon: BookOpen },
   ]},
 ];
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const [health, setHealth] = useState<{ status: string; models: string[] } | null>(null);
+  const [health, setHealth] = useState<{ models: string[] } | null>(null);
   useEffect(() => {
     const load = () => get("/health").then(setHealth).catch(() => setHealth(null));
     load();
@@ -47,34 +53,25 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   }, []);
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center gap-2.5 px-5">
-        <div className="grid h-8 w-8 place-items-center rounded-[9px] bg-ink">
-          <svg viewBox="0 0 32 32" className="h-5 w-5"><circle cx="14.5" cy="14.5" r="6.5" fill="none" stroke="#fff" strokeWidth="2.6" /><path d="M19.5 19.5l5 5" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" /><circle cx="14.5" cy="14.5" r="2.2" fill="#5b8def" /></svg>
-        </div>
-        <div>
-          <div className="text-[15px] font-semibold tracking-[-0.02em]">ReviewLens</div>
-          <div className="-mt-0.5 text-[11px] text-subtle">Review intelligence</div>
-        </div>
-      </div>
-      <nav className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-3 pt-4">
-        {NAV.map((g) => (
-          <div key={g.group}>
-            <div className="px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-subtle">{g.group}</div>
+      <Link to="/" onClick={onNavigate} className="flex h-[72px] items-center gap-3 px-6">
+        <Logo size={30} />
+        <span className="font-display text-[17px] font-semibold tracking-[-0.02em] text-ink">ReviewLens</span>
+      </Link>
+      <nav className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-3 pb-4 pt-2">
+        {NAV.map((g, gi) => (
+          <div key={gi}>
+            {g.group && <div className="px-3 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-subtle">{g.group}</div>}
             <div className="space-y-0.5">
-              {g.items.map(({ to, label, icon: Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={to === "/"}
-                  onClick={onNavigate}
-                  className={({ isActive }) => cx(
-                    "group flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors",
-                    isActive ? "bg-white text-ink shadow-[0_1px_2px_rgba(16,18,24,0.06),0_0_0_1px_#e7e8ec]" : "text-muted hover:bg-white/70 hover:text-ink",
-                  )}
-                >
+              {g.items.map(({ to, label, icon: Icon, ...rest }) => (
+                <NavLink key={to} to={to} end={to === "/app"} onClick={onNavigate} className={({ isActive }) => cx(
+                  "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-all duration-200",
+                  isActive ? "bg-raise text-ink" : "text-muted hover:bg-raise/60 hover:text-ink",
+                )}>
                   {({ isActive }) => (<>
-                    <Icon className={cx("h-[17px] w-[17px]", isActive ? "text-ink" : "text-subtle group-hover:text-ink")} strokeWidth={1.8} />
-                    {label}
+                    <span className={cx("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity", isActive ? "opacity-100" : "opacity-0")} />
+                    <Icon className={cx("h-[17px] w-[17px]", isActive ? "text-accent-text" : "text-subtle group-hover:text-ink")} strokeWidth={1.8} />
+                    <span className="flex-1">{label}</span>
+                    {"badge" in rest && <span className="rounded-md bg-accent px-1.5 py-[1px] text-[10px] font-bold uppercase tracking-wider text-accent-ink">{rest.badge}</span>}
                   </>)}
                 </NavLink>
               ))}
@@ -82,65 +79,71 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-      <div className="m-3 rounded-xl border border-line bg-white px-3.5 py-3">
-        <div className="flex items-center gap-2 text-[12px] font-medium text-ink">
-          <span className={cx("h-2 w-2 rounded-full", health ? "bg-[#12a37a]" : "bg-[#c4c7cf]")} />
-          {health ? "API connected" : "Connecting…"}
+      <div className="flex items-center gap-2 border-t border-line px-4 py-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 text-[12px] font-medium text-ink">
+            <span className={cx("h-2 w-2 rounded-full", health ? "bg-[#22c55e] shadow-[0_0_0_3px_rgba(34,197,94,0.18)]" : "bg-subtle")} />
+            {health ? "API connected" : "Connecting…"}
+          </div>
+          <div className="mt-0.5 truncate text-[11.5px] text-subtle">{health ? `${health.models.length} sentiment models` : "Start the backend"}</div>
         </div>
-        <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-subtle">
-          <Boxes className="h-3.5 w-3.5" />
-          {health ? `${health.models.length} sentiment models loaded` : "Waiting for backend"}
-        </div>
+        <Link to="/" onClick={onNavigate} title="Home" className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-card text-muted transition hover:text-ink"><Home className="h-4 w-4" /></Link>
+        <ThemeToggle />
       </div>
     </div>
   );
 }
 
-export default function App() {
+function AppShell() {
   const [open, setOpen] = useState(false);
   const loc = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [loc.pathname]);
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-r border-line bg-[#f2f2f4] lg:block">
-        <Sidebar />
-      </aside>
-      {/* mobile */}
-      <div className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-white/90 px-4 backdrop-blur lg:hidden">
-        <span className="font-semibold tracking-[-0.02em]">ReviewLens</span>
-        <button onClick={() => setOpen(true)} className="rounded-md p-2 hover:bg-line-2"><Menu className="h-5 w-5" /></button>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[256px] border-r border-line bg-card lg:block"><Sidebar /></aside>
+      <div className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-canvas/85 px-4 backdrop-blur-xl lg:hidden">
+        <Link to="/" className="flex items-center gap-2"><Logo size={26} /><span className="font-display font-semibold">ReviewLens</span></Link>
+        <button onClick={() => setOpen(true)} className="rounded-lg p-2 text-ink hover:bg-raise" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
       </div>
-      {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/20" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-[264px] bg-[#f2f2f4] shadow-xl">
-            <button onClick={() => setOpen(false)} className="absolute right-3 top-4 rounded-md p-1.5 hover:bg-white"><X className="h-4 w-4" /></button>
-            <Sidebar onNavigate={() => setOpen(false)} />
-          </div>
+      <div className={cx("fixed inset-0 z-40 transition lg:hidden", open ? "pointer-events-auto" : "pointer-events-none")}>
+        <div className={cx("absolute inset-0 bg-black/50 transition-opacity duration-300", open ? "opacity-100" : "opacity-0")} onClick={() => setOpen(false)} />
+        <div className={cx("absolute inset-y-0 left-0 w-[272px] border-r border-line bg-card transition-transform duration-300", open ? "translate-x-0" : "-translate-x-full")}>
+          <button onClick={() => setOpen(false)} className="absolute right-3 top-5 rounded-lg p-1.5 text-muted hover:bg-raise" aria-label="Close menu"><X className="h-4 w-4" /></button>
+          <Sidebar onNavigate={() => setOpen(false)} />
         </div>
-      )}
-      <main className="lg:pl-[248px]">
-        <div key={loc.pathname} className="fade-up mx-auto max-w-[1240px] px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
+      </div>
+      <main className="lg:pl-[256px]">
+        <div key={loc.pathname} className="fade-up mx-auto max-w-[1180px] px-5 py-10 sm:px-8 lg:px-12 lg:py-14">
           <Suspense fallback={<LoadingBlock rows={3} />}>
-          <Routes>
-            <Route path="/" element={<Overview />} />
-            <Route path="/analyze" element={<Analyze />} />
-            <Route path="/studio" element={<DataStudio />} />
-            <Route path="/explorer" element={<Explorer />} />
-            <Route path="/search" element={<Search />} />
-            <Route path="/topics" element={<Topics />} />
-            <Route path="/autocomplete" element={<Autocomplete />} />
-            <Route path="/embeddings" element={<Embeddings />} />
-            <Route path="/models" element={<Models />} />
-            <Route path="/methodology" element={<Methodology />} />
-            <Route path="*" element={<Overview />} />
-          </Routes>
+            <Routes>
+              <Route index element={<Dashboard />} />
+              <Route path="movies" element={<Movies />} />
+              <Route path="analyze" element={<Analyze />} />
+              <Route path="studio" element={<DataStudio />} />
+              <Route path="explorer" element={<Explorer />} />
+              <Route path="search" element={<Search />} />
+              <Route path="topics" element={<Topics />} />
+              <Route path="autocomplete" element={<Autocomplete />} />
+              <Route path="embeddings" element={<Embeddings />} />
+              <Route path="models" element={<Models />} />
+              <Route path="methodology" element={<Methodology />} />
+              <Route path="*" element={<Navigate to="/app" replace />} />
+            </Routes>
           </Suspense>
-          <footer className="mt-16 border-t border-line pt-6 text-[12px] text-subtle">
-            ReviewLens · NLP &amp; Text Mining (Chapter 7) · IMDB 50k movie reviews
-          </footer>
         </div>
       </main>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-canvas" />}>
+      <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/app/*" element={<AppShell />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 }

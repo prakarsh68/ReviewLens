@@ -1,43 +1,126 @@
 @import "tailwindcss";
 
-@theme {
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ---------- design tokens: dark (default) and light, same names ---------- */
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #09090b;
+  --surface: #111113;
+  --surface-2: #18181b;
+  --surface-3: #202024;
+  --line: #26262b;
+  --line-2: #1d1d21;
+  --ink: #f5f5f0;
+  --ink-2: #d6d6d0;
+  --muted: #a3a3a8;
+  --subtle: #6f6f77;
+  --accent: #fcd535;
+  --accent-hover: #ffe066;
+  --accent-ink: #0a0a0a;
+  --accent-text: #fcd535;
+  --accent-soft: rgba(252, 213, 53, 0.12);
+  --pos: #338ced;
+  --pos-soft: rgba(51, 140, 237, 0.16);
+  --pos-text: #7ab6f8;
+  --neg: #eb6263;
+  --neg-soft: rgba(235, 98, 99, 0.16);
+  --neg-text: #f59a9b;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 30px rgba(0, 0, 0, 0.35);
+  --glow: rgba(252, 213, 53, 0.10);
+  --m-logreg: #338ced; --m-naive_bayes: #00a888; --m-vader: #e76624; --m-lstm: #9887ef; --m-cnn_lstm: #e24d8b;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fafaf7;
+  --surface: #ffffff;
+  --surface-2: #f4f4ef;
+  --surface-3: #ecebe5;
+  --line: #e5e4dd;
+  --line-2: #efeee8;
+  --ink: #111111;
+  --ink-2: #2b2b2b;
+  --muted: #5e5e59;
+  --subtle: #8e8e87;
+  --accent: #f7c600;
+  --accent-hover: #ffd21f;
+  --accent-ink: #111111;
+  --accent-text: #8a6a00;
+  --accent-soft: #fdf3c2;
+  --pos: #257de0;
+  --pos-soft: #e7f0fc;
+  --pos-text: #1b5fae;
+  --neg: #ec4647;
+  --neg-soft: #fdeaea;
+  --neg-text: #b42d2e;
+  --shadow: 0 1px 2px rgba(17, 17, 17, 0.04), 0 8px 24px rgba(17, 17, 17, 0.04);
+  --glow: rgba(247, 198, 0, 0.18);
+  --m-logreg: #257de0; --m-naive_bayes: #00b894; --m-vader: #f47230; --m-lstm: #6a4ce2; --m-cnn_lstm: #ee7fac;
+}
+
+@theme inline {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-ink: #111318;
-  --color-ink-2: #2b2f38;
-  --color-muted: #5d6270;
-  --color-subtle: #8a8f9b;
-  --color-line: #e7e8ec;
-  --color-line-2: #f0f1f4;
-  --color-canvas: #f7f7f8;
-  --color-card: #ffffff;
-
-  /* data colours: polarity pair (blue = positive, orange = negative), CVD-safe */
-  --color-pos: #257de0;
-  --color-pos-soft: #e8f1fc;
-  --color-neg: #e8652a;
-  --color-neg-soft: #fdeee6;
-  --color-s3: #00a383;
-  --color-s4: #d99500;
-  --color-s5: #6a4ce2;
+  --color-canvas: var(--bg);
+  --color-card: var(--surface);
+  --color-raise: var(--surface-2);
+  --color-raise-2: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-pos: var(--pos);
+  --color-pos-soft: var(--pos-soft);
+  --color-pos-text: var(--pos-text);
+  --color-neg: var(--neg);
+  --color-neg-soft: var(--neg-soft);
+  --color-neg-text: var(--neg-text);
 }
 
-html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-body { @apply bg-canvas text-ink font-sans; font-feature-settings: "cv11", "ss01"; }
-::selection { background: #dbe7fb; }
+html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; transition: background-color .25s ease, color .25s ease; }
+::selection { background: var(--accent); color: var(--accent-ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
 .scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
-.scrollbar-thin::-webkit-scrollbar-thumb { background: #dcdde2; border-radius: 8px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
 
+/* ---------- motion ---------- */
 @keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
 .skeleton {
-  background: linear-gradient(90deg, #f0f1f4 0px, #f7f7f9 80px, #f0f1f4 160px);
+  background: linear-gradient(90deg, var(--surface-2) 0px, var(--surface-3) 80px, var(--surface-2) 160px);
   background-size: 800px 100%;
   animation: shimmer 1.4s infinite linear;
-  border-radius: 8px;
+  border-radius: 12px;
 }
-@keyframes fadeup { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-.fade-up { animation: fadeup .35s ease-out both; }
+@keyframes fadeup { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.fade-up { animation: fadeup .45s cubic-bezier(.2,.7,.2,1) both; }
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
+.reveal.in { opacity: 1; transform: none; }
+@keyframes blink { 50% { opacity: 0; } }
+.caret { display: inline-block; width: 2px; height: 1.1em; background: var(--accent); vertical-align: -0.15em; animation: blink 1s steps(1) infinite; margin-left: 2px; }
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.floaty { animation: floaty 6s ease-in-out infinite; }
+
+.grid-bg {
+  background-image: linear-gradient(var(--line-2) 1px, transparent 1px), linear-gradient(90deg, var(--line-2) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 30%, black 20%, transparent 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  .reveal { opacity: 1; transform: none; }
+}
 
 .recharts-wrapper *:focus { outline: none; }

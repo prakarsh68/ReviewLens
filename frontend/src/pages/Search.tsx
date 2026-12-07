@@ -14,7 +14,7 @@ function highlight(text: string, terms: string[]) {
   if (!stems.length) return text;
   const re = new RegExp(`\\b(${stems.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})[a-z]*`, "gi");
   const parts = text.split(re);
-  return parts.map((p, i) => (i % 2 === 1 ? <mark key={i} className="rounded bg-[#fff1c2] px-0.5 text-ink">{p}</mark> : p));
+  return parts.map((p, i) => (i % 2 === 1 ? <mark key={i} className="rounded bg-accent-soft px-0.5 text-ink">{p}</mark> : p));
 }
 
 export default function Search() {
@@ -36,13 +36,13 @@ export default function Search() {
             <Input className="h-11 pl-10 text-[15px]" placeholder="Describe the review you are looking for…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <Segmented value={sent} onChange={(v) => { setSent(v); if (q) act.run(q, v, k); }} options={[{ value: "any", label: "Any" }, { value: "1", label: "Positive" }, { value: "0", label: "Negative" }]} />
-          <select value={k} onChange={(e) => setK(Number(e.target.value))} className="h-11 rounded-lg border border-line bg-white px-3 text-[13.5px] text-ink outline-none">
+          <select value={k} onChange={(e) => setK(Number(e.target.value))} className="h-11 rounded-lg border border-line bg-card px-3 text-[13.5px] text-ink outline-none">
             {[5, 10, 20].map((n) => <option key={n} value={n}>Top {n}</option>)}
           </select>
           <Button type="submit" className="h-11" disabled={act.loading}>{act.loading ? <Spinner /> : null}Search</Button>
         </form>
         <div className="mt-4 flex flex-wrap gap-2">
-          {QUERIES.map((x) => <button key={x} onClick={() => go(x)} className="rounded-full border border-line px-3 py-1 text-[12.5px] text-muted transition hover:border-[#c9ccd4] hover:text-ink">{x}</button>)}
+          {QUERIES.map((x) => <button key={x} onClick={() => go(x)} className="rounded-full border border-line px-3 py-1 text-[12.5px] text-muted transition hover:border-subtle hover:text-ink">{x}</button>)}
         </div>
       </Card>
 
@@ -64,7 +64,7 @@ export default function Search() {
                     <SentimentBadge label={r.label} />
                     <span className="text-[12px] text-subtle">Review #{r.id}</span>
                     <div className="ml-auto flex items-center gap-2">
-                      <div className="w-24"><Meter value={r.score / (act.data.results[0]?.score || 1)} color="#111318" height={4} /></div>
+                      <div className="w-24"><Meter value={r.score / (act.data.results[0]?.score || 1)} color="var(--ink)" height={4} /></div>
                       <span className="w-16 text-right text-[12.5px] tabular-nums text-muted">cos {r.score.toFixed(3)}</span>
                     </div>
                   </div>
@@ -86,7 +86,7 @@ export default function Search() {
                 </ol>
                 <div className="overflow-hidden rounded-xl border border-line">
                   <table className="w-full text-[12px] tabular-nums">
-                    <thead className="bg-[#fafafb] text-subtle"><tr><th className="px-2.5 py-2 text-left font-medium">term</th><th className="px-2 py-2 font-medium">IDF</th><th className="px-2 py-2 font-medium">D1</th><th className="px-2 py-2 font-medium">D2</th><th className="px-2 py-2 font-medium">D3</th></tr></thead>
+                    <thead className="bg-raise text-subtle"><tr><th className="px-2.5 py-2 text-left font-medium">term</th><th className="px-2 py-2 font-medium">IDF</th><th className="px-2 py-2 font-medium">D1</th><th className="px-2 py-2 font-medium">D2</th><th className="px-2 py-2 font-medium">D3</th></tr></thead>
                     <tbody className="divide-y divide-line-2">
                       {toy.data.vocab.map((w: string, i: number) => (
                         <tr key={w}>
@@ -94,7 +94,7 @@ export default function Search() {
                           <td className="px-2 py-1.5 text-center text-muted">{toy.data.idf[i].toFixed(2)}</td>
                           {[0, 1, 2].map((d) => {
                             const v = toy.data.tfidf[d][i];
-                            return <td key={d} className="px-2 py-1.5 text-center" style={{ background: v > 0 ? `rgba(37,125,224,${Math.min(0.35, v * 3)})` : undefined, color: v > 0 ? "#111318" : "#c4c7cf" }}>{v.toFixed(3)}</td>;
+                            return <td key={d} className="px-2 py-1.5 text-center" style={{ background: v > 0 ? `color-mix(in srgb, var(--pos) ${100 * Math.min(0.35, v * 3)}%, transparent)` : undefined, color: v > 0 ? "var(--ink)" : "var(--subtle)" }}>{v.toFixed(3)}</td>;
                           })}
                         </tr>
                       ))}
@@ -106,7 +106,7 @@ export default function Search() {
                   <span />{["D1", "D2", "D3"].map((d) => <span key={d} className="text-subtle">{d}</span>)}
                   {toy.data.cosine.map((row: number[], i: number) => [
                     <span key={`l${i}`} className="text-subtle">D{i + 1}</span>,
-                    ...row.map((v, j) => <span key={`${i}${j}`} className="rounded-md py-1.5" style={{ background: `rgba(17,19,24,${v * 0.12})` }}>{v.toFixed(2)}</span>),
+                    ...row.map((v, j) => <span key={`${i}${j}`} className="rounded-md py-1.5" style={{ background: `color-mix(in srgb, var(--ink) ${100 * v * 0.12}%, transparent)` }}>{v.toFixed(2)}</span>),
                   ])}
                 </div>
                 <p className="mt-3 text-[12px] leading-relaxed text-subtle">Words in every document (learning, machine) get IDF 0 and carry no weight. That is why D2 and D3 match only through classification and performance.</p>

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { get, MODEL_COLORS, NEG, num, POS, pct } from "../api";
 import { useApi } from "../useApi";
-import { Badge, Card, CardTitle, ChartTooltip, ErrorNote, Legend, LoadingBlock, Meter, PageHeader, Segmented, SentimentBadge } from "../components/ui";
+import { Badge, Card, CardTitle, ChartTooltip, ErrorNote, Legend, LoadingBlock, Meter, PageHeader, Segmented, SentimentBadge, Tabs } from "../components/ui";
 
 type Row = { model: string; name: string; family: string; features: string; accuracy: number; precision: number; recall: number; f1: number; confusion: number[][]; train_seconds: number; epochs_run?: number; params?: number };
 const ERR_LABEL: Record<string, string> = { negation: "Heavy negation", mixed: "Mixed / contrastive", sarcasm: "Sarcasm cues", other: "Other" };
@@ -24,7 +24,7 @@ function Confusion({ m, color }: { m: number[][]; color: string }) {
             const diag = r === c;
             return (
               <div key={`${r}${c}`} className="rounded-lg px-2 py-2.5 text-center"
-                style={{ background: diag ? `${color}${Math.round(20 + (v / max) * 60).toString(16).padStart(2, "0")}` : "#f4f5f7" }}>
+                style={{ background: diag ? `color-mix(in srgb, ${color} ${Math.round(14 + (v / max) * 40)}%, transparent)` : "var(--surface-2)" }}>
                 <div className="text-[15px] font-semibold tabular-nums text-ink">{num(v)}</div>
                 <div className="text-[10.5px] text-muted">{lab} · {pct(v / total, 0)}</div>
               </div>
@@ -39,6 +39,7 @@ function Confusion({ m, color }: { m: number[][]; color: string }) {
 export default function Models() {
   const { data, error, loading } = useApi("models", () => get("/models"));
   const [curve, setCurve] = useState<"accuracy" | "loss">("accuracy");
+  const [tab, setTab] = useState<"leaderboard" | "confusion" | "training" | "insights">("leaderboard");
   const [errCat, setErrCat] = useState<string>("negation");
 
   if (error) return <ErrorNote message={error} />;
@@ -55,7 +56,14 @@ export default function Models() {
     <>
       <PageHeader eyebrow="Evaluate" title="Model comparison"
         description={<>Every sentiment model, scored on the same stratified test split of {num(data.split_sizes?.test)} reviews (train {num(data.split_sizes?.train)} · validation {num(data.split_sizes?.val)}).</>} />
+      <Tabs value={tab} onChange={setTab} tabs={[
+        { value: "leaderboard", label: "Leaderboard" },
+        { value: "confusion", label: "Confusion matrices" },
+        ...(deepNames.length ? [{ value: "training" as const, label: "Training curves" }] : []),
+        { value: "insights", label: "Insights & errors" },
+      ]} />
       <div className="space-y-6">
+        {tab === "leaderboard" && <div className="fade-up space-y-6">
         <Card pad={false}>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-left text-[13.5px]">
@@ -69,12 +77,12 @@ export default function Models() {
               </thead>
               <tbody className="divide-y divide-line-2">
                 {rows.map((r, i) => (
-                  <tr key={r.model} className="hover:bg-[#fafafb]">
+                  <tr key={r.model} className="hover:bg-raise">
                     <td className="px-6 py-3.5">
                       <div className="flex items-center gap-2.5">
                         <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: MODEL_COLORS[r.model] }} />
                         <span className="font-medium text-ink">{r.name}</span>
-                        {i === 0 && <Badge tone="dark">Best</Badge>}
+                        {i === 0 && <Badge tone="accent">Best</Badge>}
                       </div>
                       <div className="ml-5 text-[12px] text-subtle">{r.features}</div>
                     </td>
@@ -96,18 +104,20 @@ export default function Models() {
           <div className="h-[280px]">
             <ResponsiveContainer>
               <BarChart data={metrics} barGap={2} barCategoryGap="22%" margin={{ left: -4 }}>
-                <CartesianGrid stroke="#f0f1f4" vertical={false} />
-                <XAxis dataKey="metric" tick={{ fontSize: 12.5, fill: "#2b2f38" }} axisLine={false} tickLine={false} />
-                <YAxis domain={[0.5, 1]} allowDataOverflow tickFormatter={(v) => pct(v, 0)} tick={{ fontSize: 11, fill: "#8a8f9b" }} axisLine={false} tickLine={false} />
-                <Tooltip cursor={{ fill: "#f4f5f7" }} content={<ChartTooltip format={(v) => pct(v, 2)} />} />
+                <CartesianGrid stroke="var(--line)" vertical={false} />
+                <XAxis dataKey="metric" tick={{ fontSize: 12.5, fill: "var(--ink-2)" }} axisLine={false} tickLine={false} />
+                <YAxis domain={[0.5, 1]} allowDataOverflow tickFormatter={(v) => pct(v, 0)} tick={{ fontSize: 11, fill: "var(--subtle)" }} axisLine={false} tickLine={false} />
+                <Tooltip cursor={{ fill: "var(--surface-2)" }} content={<ChartTooltip format={(v) => pct(v, 2)} />} />
                 {rows.map((r) => <Bar key={r.model} dataKey={r.model} name={r.name} fill={MODEL_COLORS[r.model]} radius={[4, 4, 0, 0]} />)}
               </BarChart>
             </ResponsiveContainer>
           </div>
         </Card>
+        </div>}
 
+        {tab === "confusion" && <div className="fade-up">
         <div>
-          <h2 className="mb-3 text-[15px] font-semibold">Confusion matrices</h2>
+          
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             {rows.map((r) => (
               <Card key={r.model} className="!p-4">
@@ -117,7 +127,9 @@ export default function Models() {
             ))}
           </div>
         </div>
+        </div>}
 
+        {tab === "training" && <div className="fade-up">
         {deepNames.length > 0 && (
           <Card>
             <CardTitle title="Training curves" subtitle={`Keras, Adam, batch 128, early stopping on validation loss (patience 2, best weights restored). Vocabulary ${num(data.deep_config?.vocab_size)}, sequences padded to ${data.deep_config?.max_len}.`}
@@ -136,12 +148,12 @@ export default function Models() {
                     <div className="h-[200px]">
                       <ResponsiveContainer>
                         <LineChart data={pts} margin={{ left: -10, right: 8, top: 6 }}>
-                          <CartesianGrid stroke="#f0f1f4" vertical={false} />
-                          <XAxis dataKey="epoch" tick={{ fontSize: 11, fill: "#8a8f9b" }} axisLine={false} tickLine={false} />
-                          <YAxis domain={["auto", "auto"]} tick={{ fontSize: 11, fill: "#8a8f9b" }} axisLine={false} tickLine={false} tickFormatter={(v) => v.toFixed(2)} />
+                          <CartesianGrid stroke="var(--line)" vertical={false} />
+                          <XAxis dataKey="epoch" tick={{ fontSize: 11, fill: "var(--subtle)" }} axisLine={false} tickLine={false} />
+                          <YAxis domain={["auto", "auto"]} tick={{ fontSize: 11, fill: "var(--subtle)" }} axisLine={false} tickLine={false} tickFormatter={(v) => v.toFixed(2)} />
                           <Tooltip content={<ChartTooltip format={(v) => v.toFixed(4)} />} labelFormatter={(l) => `Epoch ${l}`} />
-                          <Line dataKey="train" name="Train" stroke={MODEL_COLORS[n]} strokeWidth={2} dot={{ r: 3.5, fill: "#fff", strokeWidth: 2 }} />
-                          <Line dataKey="val" name="Validation" stroke="#8a8f9b" strokeDasharray="5 4" strokeWidth={2} dot={{ r: 3.5, fill: "#fff", strokeWidth: 2 }} />
+                          <Line dataKey="train" name="Train" stroke={MODEL_COLORS[n]} strokeWidth={2} dot={{ r: 3.5, fill: "var(--surface)", strokeWidth: 2 }} />
+                          <Line dataKey="val" name="Validation" stroke="var(--subtle)" strokeDasharray="5 4" strokeWidth={2} dot={{ r: 3.5, fill: "var(--surface)", strokeWidth: 2 }} />
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
@@ -149,10 +161,12 @@ export default function Models() {
                 );
               })}
             </div>
-            <div className="mt-3"><Legend items={[{ label: "Train (model colour)", color: "#2b2f38" }, { label: "Validation (dashed)", color: "#8a8f9b" }]} /></div>
+            <div className="mt-3"><Legend items={[{ label: "Train (model colour)", color: "var(--ink-2)" }, { label: "Validation (dashed)", color: "var(--subtle)" }]} /></div>
           </Card>
         )}
+        </div>}
 
+        {tab === "insights" && <div className="fade-up">
         <div className="grid gap-6 lg:grid-cols-2">
           <Card>
             <CardTitle title="What logistic regression learned" subtitle="Largest coefficients on TF-IDF features, unigrams and bigrams" />
@@ -180,7 +194,7 @@ export default function Models() {
             <CardTitle title="Error analysis" subtitle={`${num(data.errors.n_errors)} of ${num(data.errors.n_total)} test reviews misclassified by logistic regression, tagged by heuristic`} />
             <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {Object.entries(data.errors.counts as Record<string, number>).map(([k, v]) => (
-                <button key={k} onClick={() => setErrCat(k)} className={`rounded-xl border px-3 py-2.5 text-left transition ${errCat === k ? "border-ink bg-white" : "border-line bg-[#fafafb] hover:border-[#c9ccd4]"}`}>
+                <button key={k} onClick={() => setErrCat(k)} className={`rounded-xl border px-3 py-2.5 text-left transition ${errCat === k ? "border-ink bg-card" : "border-line bg-raise hover:border-subtle"}`}>
                   <div className="text-[11.5px] text-muted">{ERR_LABEL[k] ?? k}</div>
                   <div className="text-[18px] font-semibold tabular-nums">{num(v)}</div>
                 </button>
@@ -200,6 +214,7 @@ export default function Models() {
             </div>
           </Card>
         </div>
+        </div>}
       </div>
     </>
   );

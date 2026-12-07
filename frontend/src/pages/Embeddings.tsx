@@ -6,8 +6,8 @@ import { Button, Card, CardTitle, Empty, ErrorNote, Input, Legend, LoadingBlock,
 
 type N = { word: string; similarity: number };
 type P = { word: string; x: number; y: number };
-const C_CBOW = "#257de0";
-const C_SG = "#6a4ce2";
+const C_CBOW = "var(--m-logreg)";
+const C_SG = "var(--m-lstm)";
 
 function EmbeddingMap({ points, highlight, query, color, onPick }: { points: P[]; highlight: Set<string>; query?: string; color: string; onPick: (w: string) => void }) {
   const [hover, setHover] = useState<string | null>(null);
@@ -41,9 +41,9 @@ function EmbeddingMap({ points, highlight, query, color, onPick }: { points: P[]
   }, [points, highlight, query]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full select-none">
-      <rect x={0} y={0} width={W} height={H} rx={14} fill="#fafafb" />
-      <line x1={W / 2} x2={W / 2} y1={pad} y2={H - pad} stroke="#eef0f3" />
-      <line y1={H / 2} y2={H / 2} x1={pad} x2={W - pad} stroke="#eef0f3" />
+      <rect x={0} y={0} width={W} height={H} rx={14} fill="var(--surface-2)" />
+      <line x1={W / 2} x2={W / 2} y1={pad} y2={H - pad} stroke="var(--line)" />
+      <line y1={H / 2} y2={H / 2} x1={pad} x2={W - pad} stroke="var(--line)" />
       {points.map((p) => {
         const hi = highlight.has(p.word);
         const hv = hover === p.word;
@@ -51,13 +51,13 @@ function EmbeddingMap({ points, highlight, query, color, onPick }: { points: P[]
         return (
           <g key={p.word} onMouseEnter={() => setHover(p.word)} onMouseLeave={() => setHover(null)} onClick={() => onPick(p.word)} className="cursor-pointer">
             <circle cx={sx(p.x)} cy={sy(p.y)} r={12} fill="transparent" />
-            <circle cx={sx(p.x)} cy={sy(p.y)} r={p.word === query ? 6 : hi ? 4.5 : 3} fill={p.word === query ? "#111318" : hi ? color : "#9aa0ac"} stroke="#fafafb" strokeWidth={2} opacity={dim ? 0.3 : 1} />
+            <circle cx={sx(p.x)} cy={sy(p.y)} r={p.word === query ? 6 : hi ? 4.5 : 3} fill={p.word === query ? "var(--ink)" : hi ? color : "var(--subtle)"} stroke="var(--surface-2)" strokeWidth={2} opacity={dim ? 0.3 : 1} />
             {hi && placed.has(p.word) ? (
               <text x={placed.get(p.word)!.x} y={placed.get(p.word)!.y} textAnchor={placed.get(p.word)!.anchor} fontSize={12.5} fontWeight={600}
-                fill="#111318" paintOrder="stroke" stroke="#fafafb" strokeWidth={3}>{p.word}</text>
+                fill="var(--ink)" paintOrder="stroke" stroke="var(--surface-2)" strokeWidth={3}>{p.word}</text>
             ) : hv || (!active && !hi) ? (
               <text x={sx(p.x) + 6} y={sy(p.y) + 3.5} fontSize={hv ? 12.5 : 10} fontWeight={hv ? 600 : 400}
-                fill={hv ? "#111318" : "#8a8f9b"} opacity={!active && !hv ? 0.75 : 1}>{p.word}</text>
+                fill={hv ? "var(--ink)" : "var(--subtle)"} opacity={!active && !hv ? 0.75 : 1}>{p.word}</text>
             ) : null}
           </g>
         );
@@ -105,7 +105,7 @@ export default function Embeddings() {
             </form>
             <div className="mt-4 flex flex-wrap gap-2">
               {meta.data.probe_words.map((w: string) => (
-                <button key={w} onClick={() => lookup(w)} className="rounded-full border border-line px-3 py-1 text-[12.5px] text-muted transition hover:border-[#c9ccd4] hover:text-ink">{w}</button>
+                <button key={w} onClick={() => lookup(w)} className="rounded-full border border-line px-3 py-1 text-[12.5px] text-muted transition hover:border-subtle hover:text-ink">{w}</button>
               ))}
             </div>
           </Card>

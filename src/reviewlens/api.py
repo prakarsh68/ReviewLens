@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import __version__, classify, collect, config, embeddings, ngram, preprocess
+from . import __version__, classify, collect, config, embeddings, live, ngram, preprocess
 from .clean import clean_report, clean_text
 
 M = config.MODELS_DIR
@@ -493,6 +493,39 @@ def api_samples(n: int = 6, label: int | None = None):
     df = df[df["clean"].str.len().between(200, 700)]
     s = df.sample(min(n, len(df)))
     return [{"id": int(i), "text": r["clean"], "label": int(r["label"])} for i, r in s.iterrows()]
+
+
+# ------------------------------------------------------------------- live data
+def _predict(tokens: list[str]) -> list[float]:
+    return model("logreg").predict_proba(tokens)[:, 1].tolist() if tokens else []
+
+
+def _topics(tokens: list[str]) -> list[str | None]:
+    if not tokens or not (M / "lda.joblib").exists():
+        return [None] * len(tokens)
+    labels = topic_labels("lda")
+    return [labels[i] for i in model("lda").transform(tokens).argmax(axis=1)]
+
+
+@app.get("/api/live/status")
+def api_live_status():
+    return live.status()
+
+
+@app.get("/api/live/search")
+def api_live_search(q: str, refresh: bool = False):
+    try:
+        return live.search(q, refresh)
+    except live.LiveError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+
+@app.get("/api/live/movie")
+def api_live_movie(id: str, refresh: bool = False):
+    try:
+        return live.report(id, _predict, _topics, refresh)
+    except live.LiveError as exc:
+        raise HTTPException(404 if str(exc) == "not found" else 502, str(exc)) from exc
 
 
 # ------------------------------------------------------------- static frontend

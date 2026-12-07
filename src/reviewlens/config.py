@@ -13,6 +13,31 @@ MODELS_DIR = ROOT / "models"
 DB_PATH = PROCESSED_DIR / "reviewlens.db"
 FRONTEND_DIST = ROOT / "frontend" / "dist"
 
+
+
+def _load_dotenv(path: Path) -> None:
+    """Minimal .env reader (KEY=value lines) so API keys never have to be committed."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_dotenv(ROOT / ".env")
+
+# Live review sources (optional). Free keys: themoviedb.org/settings/api and omdbapi.com/apikey.aspx
+TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "")
+OMDB_API_KEY = os.environ.get("OMDB_API_KEY", "")
+LIVE_FIXTURES = os.environ.get("REVIEWLENS_LIVE_FIXTURES", "")  # offline demo with recorded responses
+if LIVE_FIXTURES:
+    TMDB_API_KEY = TMDB_API_KEY or "fixture"
+    OMDB_API_KEY = OMDB_API_KEY or "fixture"
+LIVE_CACHE_HOURS = float(os.environ.get("REVIEWLENS_CACHE_HOURS", "6"))
+
 IMDB_URL = "https://raw.githubusercontent.com/Ankit152/IMDB-sentiment-analysis/master/IMDB-Dataset.csv"
 IMDB_CSV = RAW_DIR / "imdb.csv"
 

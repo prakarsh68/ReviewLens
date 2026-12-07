@@ -1,0 +1,23 @@
+{
+ "Response": "True",
+ "Title": "Northern Lights (sample)",
+ "imdbRating": "7.6",
+ "imdbVotes": "41,233",
+ "Rated": "PG-13",
+ "Awards": "SAMPLE: 2 wins & 9 nominations",
+ "BoxOffice": "N/A",
+ "Ratings": [
+  {
+   "Source": "Internet Movie Database",
+   "Value": "7.6/10"
+  },
+  {
+   "Source": "Rotten Tomatoes",
+   "Value": "84%"
+  },
+  {
+   "Source": "Metacritic",
+   "Value": "71/100"
+  }
+ ]
+}

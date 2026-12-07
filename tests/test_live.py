@@ -1,0 +1,85 @@
+"""Live-source parsing and analysis, against recorded API responses (no network)."""
+
+from pathlib import Path
+
+import pytest
+
+from reviewlens import config, live
+
+FIX = Path(__file__).parent / "fixtures" / "live"
+
+
+@pytest.fixture(autouse=True)
+def offline(monkeypatch, tmp_path):
+    monkeypatch.setattr(live, "_session", live.FixtureSession(FIX))
+    monkeypatch.setattr(config, "TMDB_API_KEY", "test-key")
+    monkeypatch.setattr(config, "OMDB_API_KEY", "test-key")
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "live.db")
+
+
+def fake_predict(tokens):
+    """Tiny lexicon model so the tests do not depend on trained artifacts."""
+    pos = {"gem", "beautiful", "superb", "brilliant", "masterpiece", "excellent", "wonderful", "stunning",
+           "best", "gorgeous", "haunt", "strong", "remarkable", "praise", "powerful", "recommend", "solid", "lovely"}
+    neg = {"dull", "bore", "waste", "mess", "flat", "slow", "drag", "confuse", "pretentious", "predictable",
+           "rush", "clunky", "thin", "unsatisfying", "criticise", "terribly", "painfully", "obvious", "uneven"}
+    out = []
+    for t in tokens:
+        w = t.split()
+        p, n = sum(x in pos for x in w), sum(x in neg for x in w)
+        out.append(0.5 if p == n else (0.9 if p > n else 0.1) if abs(p - n) > 1 else (0.7 if p > n else 0.3))
+    return out
+
+
+def test_tmdb_search_parses_results():
+    res = live.search("northern")
+    assert res["source"] == "TMDB"
+    assert res["results"][0]["id"] == "tmdb:900001"
+    assert res["results"][0]["year"] == "2024"
+
+
+def test_search_falls_back_to_wikipedia_without_tmdb_key(monkeypatch):
+    monkeypatch.setattr(config, "TMDB_API_KEY", "")
+    res = live.search("northern lights")
+    assert res["source"] == "Wikipedia"
+    assert res["results"][0]["id"] == "wiki:Northern Lights (2024 film)"
+
+
+def test_omdb_scores_are_normalised():
+    sc = {s["source"]: s["normalised"] for s in live.omdb_scores("tt0000001")["scores"]}
+    assert sc == {"Internet Movie Database": 76.0, "Rotten Tomatoes": 84.0, "Metacritic": 71.0}
+
+
+def test_wikipedia_critics_section_is_extracted_without_footnotes():
+    reviews, url = live.wiki_critics("Northern Lights (2024 film)")
+    assert len(reviews) == 3
+    assert "[1]" not in reviews[0].text
+    assert url.endswith("#Critical_response")
+    assert all(r.kind == "critic" for r in reviews)
+
+
+def test_full_report_combines_sources():
+    rep = live.report("tmdb:900001", fake_predict)
+    assert rep["cached"] is False
+    a = rep["analysis"]
+    assert a["n"] == 11  # 8 TMDB user reviews + 3 Wikipedia critic paragraphs
+    assert {s["source"] for s in a["sources"]} == {"TMDB", "Wikipedia"}
+    assert rep["source_status"]["OMDb"]["ok"] and rep["movie"]["omdb"]["scores"]
+    assert sum(a["split"].values()) == a["n"]
+    aspects = {x["aspect"] for x in a["aspects"]}
+    assert {"Acting", "Visuals", "Pacing", "Music & sound"} <= aspects
+    assert a["n_rated"] == 7  # one TMDB review has no rating
+    # second call is served from the SQLite cache
+    assert live.report("tmdb:900001", fake_predict)["cached"] is True
+
+
+def test_missing_source_is_reported_not_fatal(monkeypatch):
+    monkeypatch.setattr(config, "OMDB_API_KEY", "")
+    rep = live.report("tmdb:900001", fake_predict, refresh=True)
+    assert rep["source_status"]["OMDb"]["ok"] is False
+    assert rep["analysis"]["n"] == 11
+
+
+def test_score_normalisation_edge_cases():
+    assert live._normalise_score("N/A") is None
+    assert live._normalise_score("3.5/5") == 70.0

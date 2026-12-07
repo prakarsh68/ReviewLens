@@ -3,7 +3,7 @@ import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 
 import { get, NEG, num, POS, pct } from "../api";
 import { useApi } from "../useApi";
 import WordCloud from "../components/WordCloud";
-import { Card, CardTitle, ChartTooltip, ErrorNote, LoadingBlock, Meter, PageHeader, Segmented, Stat } from "../components/ui";
+import { Card, CardTitle, ChartTooltip, ErrorNote, LoadingBlock, Meter, PageHeader, Segmented, Stat, Tabs } from "../components/ui";
 
 const POS_NAMES: Record<string, string> = {
   NOUN: "Noun", VERB: "Verb", ADJ: "Adjective", ADV: "Adverb", PRON: "Pronoun", DET: "Determiner",
@@ -12,6 +12,7 @@ const POS_NAMES: Record<string, string> = {
 
 export default function Explorer() {
   const { data, error, loading } = useApi("explore", () => get("/explore"));
+  const [tab, setTab] = useState<"vocab" | "grammar" | "morph">("vocab");
   const [cloud, setCloud] = useState<"all" | "positive" | "negative">("all");
 
   return (
@@ -29,10 +30,12 @@ export default function Explorer() {
             <Stat label="Median review length" value={`${data.length.median.toFixed(0)}`} hint={`words · mean ${data.length.mean.toFixed(0)}`} />
           </div>
 
+          <Tabs value={tab} onChange={setTab} className="mb-0" tabs={[{ value: "vocab", label: "Vocabulary" }, { value: "grammar", label: "Grammar & length" }, { value: "morph", label: "Stems, lemmas & bigrams" }]} />
+          {tab === "vocab" && <div className="fade-up space-y-6">
           <Card>
             <CardTitle title="Word cloud" subtitle="Lemmas after stop-word removal; size is frequency"
               right={<Segmented size="sm" value={cloud} onChange={setCloud} options={[{ value: "all", label: "All" }, { value: "positive", label: "Positive" }, { value: "negative", label: "Negative" }]} />} />
-            <WordCloud words={data.cloud[cloud]} color={cloud === "positive" ? "#1b5fae" : cloud === "negative" ? "#b24a17" : "#111318"} max={80} />
+            <WordCloud words={data.cloud[cloud]} color={cloud === "positive" ? "var(--pos-text)" : cloud === "negative" ? "var(--neg-text)" : "var(--ink)"} max={80} />
           </Card>
 
           <div className="grid gap-6 lg:grid-cols-2">
@@ -42,9 +45,9 @@ export default function Explorer() {
                 <ResponsiveContainer>
                   <BarChart data={data.top_keywords.slice(0, 16)} layout="vertical" margin={{ left: 4, right: 16 }} barCategoryGap={4}>
                     <XAxis type="number" hide />
-                    <YAxis type="category" dataKey="term" width={90} tick={{ fontSize: 12.5, fill: "#2b2f38" }} axisLine={false} tickLine={false} />
-                    <Tooltip cursor={{ fill: "#f4f5f7" }} content={<ChartTooltip />} />
-                    <Bar dataKey="count" name="Occurrences" fill="#2b2f38" radius={[0, 4, 4, 0]} />
+                    <YAxis type="category" dataKey="term" width={90} tick={{ fontSize: 12.5, fill: "var(--ink-2)" }} axisLine={false} tickLine={false} />
+                    <Tooltip cursor={{ fill: "var(--surface-2)" }} content={<ChartTooltip />} />
+                    <Bar dataKey="count" name="Occurrences" fill="var(--ink-2)" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -57,7 +60,7 @@ export default function Explorer() {
                   const max = items[0]?.score ?? 1;
                   return (
                     <div key={side}>
-                      <div className="mb-3 text-[12px] font-medium" style={{ color: side === "positive" ? "#1b5fae" : "#b24a17" }}>{side === "positive" ? "Positive" : "Negative"}</div>
+                      <div className="mb-3 text-[12px] font-medium" style={{ color: side === "positive" ? "var(--pos-text)" : "var(--neg-text)" }}>{side === "positive" ? "Positive" : "Negative"}</div>
                       <div className="space-y-2.5">
                         {items.map((w: { term: string; score: number }) => (
                           <div key={w.term} className="text-[13px]">
@@ -72,17 +75,19 @@ export default function Explorer() {
               </div>
             </Card>
           </div>
+          </div>}
 
+          {tab === "grammar" && <div className="fade-up">
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>
               <CardTitle title="Parts of speech" subtitle="NLTK perceptron tagger, universal tagset, 1,500-review sample (tagged corpus)" />
               <div className="h-[300px]">
                 <ResponsiveContainer>
                   <BarChart data={data.pos.filter((p: { tag: string }) => p.tag !== ".").map((p: { tag: string; share: number }) => ({ ...p, name: POS_NAMES[p.tag] ?? p.tag }))} margin={{ left: -12 }}>
-                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#8a8f9b" }} axisLine={false} tickLine={false} interval={0} angle={-30} textAnchor="end" height={56} />
-                    <YAxis tickFormatter={(v) => pct(v, 0)} tick={{ fontSize: 11, fill: "#8a8f9b" }} axisLine={false} tickLine={false} />
-                    <Tooltip cursor={{ fill: "#f4f5f7" }} content={<ChartTooltip format={(v) => pct(v, 1)} />} />
-                    <Bar dataKey="share" name="Share of tokens" fill="#257de0" radius={[4, 4, 0, 0]} />
+                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: "var(--subtle)" }} axisLine={false} tickLine={false} interval={0} angle={-30} textAnchor="end" height={56} />
+                    <YAxis tickFormatter={(v) => pct(v, 0)} tick={{ fontSize: 11, fill: "var(--subtle)" }} axisLine={false} tickLine={false} />
+                    <Tooltip cursor={{ fill: "var(--surface-2)" }} content={<ChartTooltip format={(v) => pct(v, 1)} />} />
+                    <Bar dataKey="share" name="Share of tokens" fill="var(--m-logreg)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -98,18 +103,20 @@ export default function Explorer() {
               <div className="h-[300px]">
                 <ResponsiveContainer>
                   <BarChart data={data.length.bins} margin={{ left: -6 }} barCategoryGap={3}>
-                    <XAxis dataKey="bin" tick={{ fontSize: 11, fill: "#8a8f9b" }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 11, fill: "#8a8f9b" }} axisLine={false} tickLine={false} />
-                    <Tooltip cursor={{ fill: "#f4f5f7" }} content={<ChartTooltip />} />
+                    <XAxis dataKey="bin" tick={{ fontSize: 11, fill: "var(--subtle)" }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 11, fill: "var(--subtle)" }} axisLine={false} tickLine={false} />
+                    <Tooltip cursor={{ fill: "var(--surface-2)" }} content={<ChartTooltip />} />
                     <Bar dataKey="count" name="Reviews" radius={[4, 4, 0, 0]}>
-                      {data.length.bins.map((b: { bin: string }) => <Cell key={b.bin} fill="#2b2f38" />)}
+                      {data.length.bins.map((b: { bin: string }) => <Cell key={b.bin} fill="var(--ink-2)" />)}
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </Card>
           </div>
+          </div>}
 
+          {tab === "morph" && <div className="fade-up">
           <div className="grid gap-6 lg:grid-cols-5">
             <Card className="lg:col-span-3">
               <CardTitle title="Stemming vs lemmatisation" subtitle="Porter stemmer chops suffixes; WordNet lemmatiser maps to dictionary forms" />
@@ -123,12 +130,12 @@ export default function Explorer() {
               </div>
               <div className="overflow-hidden rounded-xl border border-line">
                 <table className="w-full text-[13px]">
-                  <thead className="bg-[#fafafb] text-left text-[11.5px] uppercase tracking-wider text-subtle">
+                  <thead className="bg-raise text-left text-[11.5px] uppercase tracking-wider text-subtle">
                     <tr><th className="px-4 py-2 font-medium">Word</th><th className="px-4 py-2 font-medium">Porter stem</th><th className="px-4 py-2 font-medium">WordNet lemma</th></tr>
                   </thead>
                   <tbody className="divide-y divide-line-2">
                     {data.stem_vs_lemma.examples.slice(0, 12).map((e: { word: string; stem: string; lemma: string }) => (
-                      <tr key={e.word}><td className="px-4 py-2 text-ink">{e.word}</td><td className="px-4 py-2 font-mono text-[12.5px] text-[#b24a17]">{e.stem}</td><td className="px-4 py-2 font-mono text-[12.5px] text-[#1b5fae]">{e.lemma}</td></tr>
+                      <tr key={e.word}><td className="px-4 py-2 text-ink">{e.word}</td><td className="px-4 py-2 font-mono text-[12.5px] text-neg-text">{e.stem}</td><td className="px-4 py-2 font-mono text-[12.5px] text-pos-text">{e.lemma}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -140,13 +147,14 @@ export default function Explorer() {
                 {data.top_bigrams.slice(0, 16).map((b: { term: string; count: number }) => (
                   <div key={b.term} className="grid grid-cols-[1fr_80px_52px] items-center gap-3 text-[13px]">
                     <span className="truncate text-ink-2">{b.term}</span>
-                    <Meter value={b.count / data.top_bigrams[0].count} color="#6a4ce2" height={4} />
+                    <Meter value={b.count / data.top_bigrams[0].count} color="var(--m-lstm)" height={4} />
                     <span className="text-right tabular-nums text-subtle">{num(b.count)}</span>
                   </div>
                 ))}
               </div>
             </Card>
           </div>
+          </div>}
         </div>
       )}
     </>

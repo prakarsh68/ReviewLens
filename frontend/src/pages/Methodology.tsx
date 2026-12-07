@@ -46,9 +46,9 @@ export default function Methodology() {
           <CardTitle title="Pipeline" subtitle="Every stage is a plain Python module in src/reviewlens/" />
           <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
             {PIPELINE.map((p, i) => (
-              <div key={p.step} className="relative rounded-xl border border-line bg-[#fafafb] p-4">
+              <div key={p.step} className="relative rounded-xl border border-line bg-raise p-4">
                 <div className="flex items-center justify-between">
-                  <span className="grid h-6 w-6 place-items-center rounded-md bg-ink text-[12px] font-semibold text-white">{i + 1}</span>
+                  <span className="grid h-6 w-6 place-items-center rounded-md bg-ink text-[12px] font-semibold text-canvas">{i + 1}</span>
                   <span className="font-mono text-[10.5px] text-subtle">{p.ref}</span>
                 </div>
                 <div className="mt-3 text-[14px] font-semibold">{p.step}</div>
@@ -102,12 +102,12 @@ export default function Methodology() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-[13px]">
-              <thead className="bg-[#fafafb] text-[11.5px] uppercase tracking-wider text-subtle">
+              <thead className="bg-raise text-[11.5px] uppercase tracking-wider text-subtle">
                 <tr><th className="px-6 py-2.5 font-medium">Section</th><th className="px-3 py-2.5 font-medium">Concept</th><th className="px-3 py-2.5 font-medium">Implementation</th><th className="px-6 py-2.5 font-medium">Where to see it</th></tr>
               </thead>
               <tbody className="divide-y divide-line-2">
                 {COVERAGE.map(([s, c, impl, where]) => (
-                  <tr key={s} className="hover:bg-[#fafafb]">
+                  <tr key={s} className="hover:bg-raise">
                     <td className="px-6 py-3 font-mono text-[12px] text-muted">{s}</td>
                     <td className="px-3 py-3 font-medium text-ink">{c}</td>
                     <td className="px-3 py-3 text-ink-2">{impl}</td>

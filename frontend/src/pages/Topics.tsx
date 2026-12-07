@@ -28,16 +28,16 @@ export default function Topics() {
           <div className="grid gap-6 lg:grid-cols-3">
             <Card className="lg:col-span-2">
               <CardTitle title="Choosing the number of topics" subtitle={`c_v coherence for k = ${data.sweep.map((s: { k: number }) => s.k).join(", ")} (higher is more interpretable). k = ${data.k} was kept.`}
-                right={<Legend items={[{ label: "LDA", color: "#257de0" }, { label: "LSA", color: "#e8652a" }]} />} />
+                right={<Legend items={[{ label: "LDA", color: "var(--m-logreg)" }, { label: "LSA", color: "var(--m-vader)" }]} />} />
               <div className="h-[220px]">
                 <ResponsiveContainer>
                   <LineChart data={data.sweep} margin={{ left: -8, right: 12, top: 8 }}>
-                    <CartesianGrid stroke="#f0f1f4" vertical={false} />
-                    <XAxis dataKey="k" tick={{ fontSize: 12, fill: "#8a8f9b" }} axisLine={false} tickLine={false} label={{ value: "topics (k)", position: "insideBottomRight", offset: -2, fontSize: 11, fill: "#8a8f9b" }} />
-                    <YAxis domain={["auto", "auto"]} tick={{ fontSize: 12, fill: "#8a8f9b" }} axisLine={false} tickLine={false} tickFormatter={(v) => v.toFixed(2)} />
+                    <CartesianGrid stroke="var(--line)" vertical={false} />
+                    <XAxis dataKey="k" tick={{ fontSize: 12, fill: "var(--subtle)" }} axisLine={false} tickLine={false} label={{ value: "topics (k)", position: "insideBottomRight", offset: -2, fontSize: 11, fill: "var(--subtle)" }} />
+                    <YAxis domain={["auto", "auto"]} tick={{ fontSize: 12, fill: "var(--subtle)" }} axisLine={false} tickLine={false} tickFormatter={(v) => v.toFixed(2)} />
                     <Tooltip content={<ChartTooltip format={(v) => v.toFixed(3)} />} labelFormatter={(l) => `k = ${l}`} />
-                    <Line type="monotone" dataKey="lda_coherence" name="LDA" stroke="#257de0" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "#fff" }} activeDot={{ r: 5 }} />
-                    <Line type="monotone" dataKey="lsa_coherence" name="LSA" stroke="#e8652a" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "#fff" }} activeDot={{ r: 5 }} />
+                    <Line type="monotone" dataKey="lda_coherence" name="LDA" stroke="var(--m-logreg)" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "var(--surface)" }} activeDot={{ r: 5 }} />
+                    <Line type="monotone" dataKey="lsa_coherence" name="LSA" stroke="var(--m-vader)" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "var(--surface)" }} activeDot={{ r: 5 }} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -51,7 +51,7 @@ export default function Topics() {
                   {infer.data[method].slice(0, 4).map((t: { id: number; label: string; weight: number }) => (
                     <div key={t.id} className="text-[13px]">
                       <div className="mb-1 flex justify-between"><span className="truncate text-ink-2">{t.label}</span><span className="tabular-nums text-subtle">{pct(t.weight, 0)}</span></div>
-                      <Meter value={t.weight} color="#2b2f38" height={4} />
+                      <Meter value={t.weight} color="var(--ink-2)" height={4} />
                     </div>
                   ))}
                 </div>
@@ -78,7 +78,7 @@ export default function Topics() {
                     {t.terms.slice(0, 8).map((w) => (
                       <div key={w.term} className="grid grid-cols-[96px_1fr] items-center gap-3 text-[12.5px]">
                         <span className="truncate text-ink-2">{w.term}</span>
-                        <Meter value={w.weight / maxW} color={method === "lda" ? "#257de0" : "#e8652a"} height={4} />
+                        <Meter value={w.weight / maxW} color={method === "lda" ? "var(--m-logreg)" : "var(--m-vader)"} height={4} />
                       </div>
                     ))}
                   </div>

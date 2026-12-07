@@ -1,0 +1,558 @@
+"""Live review intelligence: search a movie and analyse what people are saying about it right now.
+
+Sources (all legal, public APIs, no scraping of sites that forbid it):
+  * TMDB (themoviedb.org)  - movie search, details and user reviews        (free key: TMDB_API_KEY)
+  * OMDb (omdbapi.com)     - IMDb / Rotten Tomatoes / Metacritic scores     (free key: OMDB_API_KEY)
+  * Wikipedia              - the film's critical-response section          (no key)
+
+Every fetched review goes through the same cleaning + preprocessing pipeline as the training corpus and is
+scored by the trained sentiment model. On top of that the report adds sentence-level aspect sentiment
+(acting, story, visuals, ...), a positive / mixed / negative split and a per-source breakdown.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import time
+from collections import Counter
+from collections.abc import Callable
+from contextlib import closing
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+
+import requests
+from bs4 import BeautifulSoup
+
+from . import config, preprocess
+from .clean import clean_text
+
+USER_AGENT = "ReviewLens/1.0 (educational review-analysis project)"
+TMDB_API = "https://api.themoviedb.org/3"
+TMDB_IMG = "https://image.tmdb.org/t/p"
+OMDB_API = "https://www.omdbapi.com/"
+WIKI_API = "https://en.wikipedia.org/w/api.php"
+WIKI_REST = "https://en.wikipedia.org/api/rest_v1"
+
+MAX_TMDB_PAGES = 5  # 20 reviews per page
+
+
+class LiveError(RuntimeError):
+    pass
+
+
+# ------------------------------------------------------------------------------ HTTP
+_session: requests.Session | None = None
+
+
+class FixtureSession:
+    """Serves recorded API responses from a folder: used by the tests and for offline demos
+    (set REVIEWLENS_LIVE_FIXTURES=tests/fixtures/live). Only the fictional sample film exists there."""
+
+    def __init__(self, folder):
+        from pathlib import Path
+
+        self.folder = Path(folder)
+
+    def _name(self, url: str, params: dict) -> str:
+        if "themoviedb" in url:
+            if "/search/" in url:
+                return "tmdb_search.json"
+            if url.endswith("/reviews"):
+                return f"tmdb_reviews_{params.get('page', 1)}.json"
+            return "tmdb_details.json"
+        if "omdbapi" in url:
+            return "omdb.json"
+        if "/page/summary/" in url:
+            return "wiki_summary.json"
+        if params.get("list") == "search":
+            return "wiki_search.json"
+        return "wiki_sections.json" if params.get("prop") == "sections" else "wiki_section_text.json"
+
+    def get(self, url, params=None, headers=None, timeout=None):
+        path = self.folder / self._name(url, params or {})
+
+        class Resp:
+            status_code = 200 if path.exists() else 404
+
+            @staticmethod
+            def json():
+                return json.loads(path.read_text(encoding="utf-8"))
+
+        return Resp()
+
+
+def http():
+    global _session
+    if _session is None and config.LIVE_FIXTURES:
+        _session = FixtureSession(config.LIVE_FIXTURES)
+    if _session is None:
+        _session = requests.Session()
+        _session.headers["User-Agent"] = USER_AGENT
+    return _session
+
+
+def _get(url: str, params: dict | None = None, headers: dict | None = None) -> dict:
+    try:
+        resp = http().get(url, params=params, headers=headers, timeout=12)
+    except requests.RequestException as exc:
+        raise LiveError(f"could not reach {url.split('/')[2]}: {exc.__class__.__name__}") from exc
+    if resp.status_code == 401:
+        raise LiveError("API key rejected (401). Check the key in your .env file")
+    if resp.status_code == 404:
+        raise LiveError("not found")
+    if resp.status_code >= 400:
+        raise LiveError(f"{url.split('/')[2]} answered HTTP {resp.status_code}")
+    return resp.json()
+
+
+def status() -> dict:
+    return {
+        "demo": bool(config.LIVE_FIXTURES),
+        "tmdb": bool(config.TMDB_API_KEY),
+        "omdb": bool(config.OMDB_API_KEY),
+        "wikipedia": True,
+    }
+
+
+# ---------------------------------------------------------------------------- cache
+def _cache_con() -> sqlite3.Connection:
+    con = sqlite3.connect(config.DB_PATH)
+    con.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS live_cache (key TEXT PRIMARY KEY, payload TEXT, ts REAL);
+        CREATE TABLE IF NOT EXISTS live_reviews (
+            uid TEXT PRIMARY KEY, movie TEXT, source TEXT, author TEXT, text TEXT,
+            rating REAL, url TEXT, created TEXT, fetched REAL
+        );
+        """
+    )
+    return con
+
+
+def cached(key: str, ttl_hours: float, fn: Callable[[], dict], refresh: bool = False) -> dict:
+    with closing(_cache_con()) as con:
+        if not refresh:
+            row = con.execute("SELECT payload, ts FROM live_cache WHERE key = ?", (key,)).fetchone()
+            if row and time.time() - row[1] < ttl_hours * 3600:
+                out = json.loads(row[0])
+                out["cached"] = True
+                return out
+        out = fn()
+        con.execute("INSERT OR REPLACE INTO live_cache VALUES (?, ?, ?)", (key, json.dumps(out), time.time()))
+        con.commit()
+        out["cached"] = False
+        return out
+
+
+def store_reviews(movie: str, reviews: list[Review]) -> None:
+    """Keep every fetched review: the live corpus grows as people search (raw corpus table, Phase 1)."""
+    with closing(_cache_con()) as con:
+        con.executemany(
+            "INSERT OR REPLACE INTO live_reviews VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [(r.uid, movie, r.source, r.author, r.text, r.rating, r.url, r.created, time.time()) for r in reviews],
+        )
+        con.commit()
+
+
+# --------------------------------------------------------------------------- models
+@dataclass
+class Review:
+    uid: str
+    source: str
+    text: str
+    author: str = ""
+    rating: float | None = None  # normalised to 0-10
+    url: str = ""
+    created: str = ""
+    kind: str = "user"  # user | critic
+    extra: dict = field(default_factory=dict)
+
+
+# ----------------------------------------------------------------------------- TMDB
+def _tmdb(path: str, **params) -> dict:
+    key = config.TMDB_API_KEY
+    if not key:
+        raise LiveError("TMDB_API_KEY is not set")
+    headers = None
+    if key.startswith("eyJ"):  # v4 read-access token
+        headers = {"Authorization": f"Bearer {key}", "accept": "application/json"}
+    else:
+        params["api_key"] = key
+    return _get(f"{TMDB_API}{path}", params, headers)
+
+
+def _img(path: str | None, size: str) -> str | None:
+    return f"{TMDB_IMG}/{size}{path}" if path else None
+
+
+def _year(date: str | None) -> str:
+    return (date or "")[:4]
+
+
+def tmdb_search(query: str) -> list[dict]:
+    data = _tmdb("/search/movie", query=query, include_adult="false", page=1)
+    out = []
+    for m in data.get("results", [])[:10]:
+        out.append({
+            "id": f"tmdb:{m['id']}",
+            "title": m.get("title") or m.get("original_title"),
+            "year": _year(m.get("release_date")),
+            "overview": m.get("overview", ""),
+            "poster": _img(m.get("poster_path"), "w185"),
+            "rating": m.get("vote_average"),
+            "votes": m.get("vote_count"),
+            "popularity": m.get("popularity", 0),
+        })
+    return out
+
+
+def tmdb_details(tmdb_id: str) -> dict:
+    m = _tmdb(f"/movie/{tmdb_id}", append_to_response="credits")
+    crew = (m.get("credits") or {}).get("crew", [])
+    cast = (m.get("credits") or {}).get("cast", [])
+    return {
+        "title": m.get("title"),
+        "year": _year(m.get("release_date")),
+        "release_date": m.get("release_date"),
+        "tagline": m.get("tagline") or "",
+        "overview": m.get("overview") or "",
+        "genres": [g["name"] for g in m.get("genres", [])],
+        "runtime": m.get("runtime"),
+        "poster": _img(m.get("poster_path"), "w342"),
+        "backdrop": _img(m.get("backdrop_path"), "w1280"),
+        "directors": [c["name"] for c in crew if c.get("job") == "Director"],
+        "cast": [c["name"] for c in cast[:6]],
+        "imdb_id": m.get("imdb_id"),
+        "tmdb_rating": m.get("vote_average"),
+        "tmdb_votes": m.get("vote_count"),
+        "tmdb_url": f"https://www.themoviedb.org/movie/{tmdb_id}",
+    }
+
+
+_MD_RE = re.compile(r"(\*\*|__|\*|_|~~|#+\s|>\s)")
+
+
+def tmdb_reviews(tmdb_id: str, max_pages: int = MAX_TMDB_PAGES) -> list[Review]:
+    reviews: list[Review] = []
+    page, total = 1, 1
+    while page <= min(total, max_pages):
+        data = _tmdb(f"/movie/{tmdb_id}/reviews", page=page)
+        total = data.get("total_pages", 1) or 1
+        for r in data.get("results", []):
+            details = r.get("author_details") or {}
+            text = _MD_RE.sub("", r.get("content", ""))
+            reviews.append(Review(
+                uid=f"tmdb:{r.get('id')}", source="TMDB", text=text,
+                author=r.get("author") or details.get("username") or "anonymous",
+                rating=details.get("rating"), url=r.get("url", ""),
+                created=(r.get("created_at") or "")[:10], kind="user",
+            ))
+        page += 1
+    return reviews
+
+
+# ----------------------------------------------------------------------------- OMDb
+def omdb_scores(imdb_id: str) -> dict:
+    if not config.OMDB_API_KEY:
+        raise LiveError("OMDB_API_KEY is not set")
+    d = _get(OMDB_API, {"i": imdb_id, "apikey": config.OMDB_API_KEY})
+    if d.get("Response") == "False":
+        raise LiveError(d.get("Error", "OMDb lookup failed"))
+    scores = []
+    for r in d.get("Ratings", []):
+        src, val = r.get("Source", ""), r.get("Value", "")
+        scores.append({"source": src, "value": val, "normalised": _normalise_score(val)})
+    return {
+        "scores": scores,
+        "imdb_votes": d.get("imdbVotes"),
+        "rated": d.get("Rated"),
+        "awards": d.get("Awards") if d.get("Awards") not in (None, "N/A") else None,
+        "box_office": d.get("BoxOffice") if d.get("BoxOffice") not in (None, "N/A") else None,
+        "imdb_url": f"https://www.imdb.com/title/{imdb_id}/",
+    }
+
+
+def _normalise_score(value: str) -> float | None:
+    """'8.8/10' -> 88, '87%' -> 87, '74/100' -> 74."""
+    try:
+        if value.endswith("%"):
+            return float(value[:-1])
+        num, den = value.split("/")
+        return round(float(num) / float(den) * 100, 1)
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+# ------------------------------------------------------------------------ Wikipedia
+_SECTION_RE = re.compile(r"critical (response|reception)|^reception$|critics", re.I)
+_REF_RE = re.compile(r"\[\d+\]|\[citation needed\]|\[[a-z]\]")
+
+
+def _wiki(params: dict) -> dict:
+    return _get(WIKI_API, {**params, "format": "json", "formatversion": 2})
+
+
+def wiki_find_page(title: str, year: str = "") -> str | None:
+    hits = _wiki({"action": "query", "list": "search", "srsearch": f"{title} {year} film", "srlimit": 6})
+    results = [h["title"] for h in hits.get("query", {}).get("search", [])]
+    t = title.lower()
+    for cand in results:  # prefer "Title (2010 film)" / "Title (film)" / exact title
+        c = cand.lower()
+        if c.startswith(t) and ("film" in c or c == t or (year and year in c)):
+            return cand
+    return results[0] if results else None
+
+
+def wiki_search(query: str) -> list[dict]:
+    hits = _wiki({"action": "query", "list": "search", "srsearch": f"{query} film", "srlimit": 8})
+    out = []
+    for h in hits.get("query", {}).get("search", []):
+        snippet = BeautifulSoup(h.get("snippet", ""), "html.parser").get_text()
+        if "film" not in (h["title"] + snippet).lower():
+            continue
+        m = re.search(r"\((\d{4})", h["title"])
+        out.append({"id": f"wiki:{h['title']}", "title": re.sub(r"\s*\(.*\)$", "", h["title"]),
+                    "year": m.group(1) if m else "", "overview": snippet, "poster": None,
+                    "rating": None, "votes": None, "popularity": 0})
+    return out
+
+
+def wiki_summary(page: str) -> dict:
+    d = _get(f"{WIKI_REST}/page/summary/{requests.utils.quote(page.replace(' ', '_'), safe='')}")
+    return {
+        "title": re.sub(r"\s*\(.*\)$", "", d.get("title", page)),
+        "overview": d.get("extract", ""),
+        "poster": (d.get("thumbnail") or {}).get("source"),
+        "wiki_url": (d.get("content_urls") or {}).get("desktop", {}).get("page"),
+    }
+
+
+def wiki_critics(page: str) -> tuple[list[Review], str | None]:
+    """Paragraphs of the film's critical-response section, one 'critic' review each."""
+    sections = _wiki({"action": "parse", "page": page, "prop": "sections", "redirects": 1})
+    secs = sections.get("parse", {}).get("sections", [])
+    target = None
+    for s in secs:
+        if _SECTION_RE.search(s.get("line", "")):
+            target = s
+            if "critical" in s.get("line", "").lower():
+                break
+    if not target:
+        return [], None
+    html = _wiki({"action": "parse", "page": page, "prop": "text", "section": target["index"], "redirects": 1})
+    soup = BeautifulSoup(html.get("parse", {}).get("text", ""), "html.parser")
+    for tag in soup.select("sup, .mw-editsection, table, style, .reflist, .hatnote"):
+        tag.decompose()
+    url = f"https://en.wikipedia.org/wiki/{page.replace(' ', '_')}#{target.get('anchor', '')}"
+    reviews = []
+    for i, p in enumerate(soup.find_all("p")):
+        text = _REF_RE.sub("", " ".join(p.get_text(" ", strip=True).split()))
+        text = re.sub(r"\s+([.,;:])", r"\1", text)
+        if len(text) > 80:
+            reviews.append(Review(uid=f"wiki:{page}:{i}", source="Wikipedia", text=text,
+                                  author="Critics' consensus", url=url, kind="critic"))
+    return reviews, url
+
+
+# ------------------------------------------------------------------------- analysis
+ASPECTS: dict[str, list[str]] = {
+    "Acting": ["acting", "actor", "actress", "performance", "cast", "portrayal", "perform", "role"],
+    "Story": ["story", "plot", "script", "writing", "narrative", "screenplay", "twist", "dialogue"],
+    "Characters": ["character", "protagonist", "villain", "hero", "chemistry"],
+    "Direction": ["direction", "director", "directing", "filmmaking"],
+    "Visuals": ["visual", "cinematography", "effect", "cgi", "shot", "camera", "imagery", "animation"],
+    "Music & sound": ["music", "score", "soundtrack", "sound", "song"],
+    "Pacing": ["pace", "pacing", "slow", "runtime", "length", "drag", "rushed"],
+    "Humour": ["funny", "humor", "humour", "joke", "laugh", "comedic"],
+    "Ending": ["ending", "finale", "conclusion", "climax"],
+}
+_ASPECT_INDEX = {w: a for a, ws in ASPECTS.items() for w in ws}
+
+PredictFn = Callable[[list[str]], list[float]]  # token strings -> P(positive)
+TopicFn = Callable[[list[str]], list[str | None]]  # token strings -> dominant topic name
+
+
+def _label(p: float, lo: float = 0.35, hi: float = 0.65) -> str:
+    return "positive" if p >= hi else "negative" if p <= lo else "mixed"
+
+
+def analyse(reviews: list[Review], predict: PredictFn, topics: TopicFn | None = None) -> dict:
+    """Score every review and every sentence; aggregate by source, aspect and keyword."""
+    reviews = [r for r in reviews if len(r.text.strip()) > 20]
+    if not reviews:
+        return {"n": 0, "reviews": [], "sources": [], "aspects": [], "split": {}, "keywords": {}}
+
+    cleans = [clean_text(r.text) for r in reviews]
+    tokens = [" ".join(preprocess.preprocess(c)) for c in cleans]
+    probs = predict(tokens)
+    topic_names = topics(tokens) if topics else [None] * len(reviews)
+
+    # sentence level: aspects + mixed detection
+    sent_rows = []  # (review_idx, sentence, aspects)
+    for i, c in enumerate(cleans):
+        for s in preprocess.sentences(c):
+            if len(s) < 25:
+                continue
+            words = {preprocess.lemma(w) for w in preprocess.word_tokens(s)}
+            asp = {_ASPECT_INDEX[w] for w in words if w in _ASPECT_INDEX}
+            sent_rows.append((i, s, asp))
+    sent_probs = predict([" ".join(preprocess.preprocess(s)) for _, s, _ in sent_rows]) if sent_rows else []
+
+    per_review_sents: dict[int, list[float]] = {}
+    aspect_hits: dict[str, list[tuple[float, str, int]]] = {a: [] for a in ASPECTS}
+    for (i, s, asp), p in zip(sent_rows, sent_probs, strict=True):
+        per_review_sents.setdefault(i, []).append(p)
+        for a in asp:
+            aspect_hits[a].append((p, s, i))
+
+    rows = []
+    for i, (r, p) in enumerate(zip(reviews, probs, strict=True)):
+        sp = per_review_sents.get(i, [])
+        strong_pos = sum(x >= 0.7 for x in sp)
+        strong_neg = sum(x <= 0.3 for x in sp)
+        kind = _label(p)
+        # praises some things and criticises others -> mixed, whatever the overall score says
+        if kind != "mixed" and len(sp) >= 3 and min(strong_pos, strong_neg) >= max(1, 0.25 * len(sp)):
+            kind = "mixed"
+        agrees = None
+        if r.rating is not None:
+            agrees = (r.rating >= 6) == (p >= 0.5)
+        rows.append({
+            **{k: v for k, v in asdict(r).items() if k != "extra"},
+            "text": cleans[i], "positive": float(p), "type": kind, "topic": topic_names[i],
+            "words": len(cleans[i].split()), "rating_agrees": agrees,
+        })
+
+    split = Counter(r["type"] for r in rows)
+    n = len(rows)
+
+    sources = []
+    for src in dict.fromkeys(r["source"] for r in rows):
+        rs = [r for r in rows if r["source"] == src]
+        rated = [r["rating"] for r in rs if r["rating"] is not None]
+        sources.append({
+            "source": src, "kind": rs[0]["kind"], "count": len(rs),
+            "positive_share": sum(r["positive"] >= 0.5 for r in rs) / len(rs),
+            "avg_positive": sum(r["positive"] for r in rs) / len(rs),
+            "avg_rating": sum(rated) / len(rated) if rated else None,
+            "split": dict(Counter(r["type"] for r in rs)),
+        })
+
+    aspects = []
+    for a, hits in aspect_hits.items():
+        if not hits:
+            continue
+        pos = [h for h in hits if h[0] >= 0.6]
+        neg = [h for h in hits if h[0] <= 0.4]
+        best = max(hits, key=lambda h: h[0])
+        worst = min(hits, key=lambda h: h[0])
+        aspects.append({
+            "aspect": a, "mentions": len(hits), "reviews": len({h[2] for h in hits}),
+            "positive": len(pos), "negative": len(neg), "neutral": len(hits) - len(pos) - len(neg),
+            "score": sum(h[0] for h in hits) / len(hits),
+            "praise": best[1] if best[0] >= 0.6 else None,
+            "criticism": worst[1] if worst[0] <= 0.4 else None,
+        })
+    aspects.sort(key=lambda a: -a["mentions"])
+
+    kw_pos, kw_neg, kw_all = Counter(), Counter(), Counter()
+    for t, p in zip(tokens, probs, strict=True):
+        words = [w for w in t.split() if len(w) > 2 and w not in preprocess.NEGATIONS]
+        kw_all.update(set(words))
+        (kw_pos if p >= 0.5 else kw_neg).update(set(words))
+
+    def top(counter: Counter, k: int = 14) -> list[dict]:
+        return [{"term": w, "count": c} for w, c in counter.most_common(k) if c > 1 or n < 6]
+
+    timeline = Counter(r["created"][:4] for r in rows if r["created"])
+    rated_rows = [r for r in rows if r["rating_agrees"] is not None]
+
+    return {
+        "n": n,
+        "positive_share": sum(r["positive"] >= 0.5 for r in rows) / n,
+        "score": round(100 * sum(r["positive"] for r in rows) / n),
+        "split": {k: split.get(k, 0) for k in ("positive", "mixed", "negative")},
+        "sources": sources,
+        "aspects": aspects,
+        "keywords": {"all": top(kw_all, 40), "positive": top(kw_pos), "negative": top(kw_neg)},
+        "topics": [{"topic": t, "count": c} for t, c in Counter(r["topic"] for r in rows if r["topic"]).most_common(6)],
+        "timeline": [{"year": y, "count": c} for y, c in sorted(timeline.items())],
+        "rating_agreement": (sum(r["rating_agrees"] for r in rated_rows) / len(rated_rows)) if rated_rows else None,
+        "n_rated": len(rated_rows),
+        "avg_words": sum(r["words"] for r in rows) / n,
+        "reviews": sorted(rows, key=lambda r: -r["words"]),
+    }
+
+
+# ---------------------------------------------------------------------------- facade
+def search(query: str, refresh: bool = False) -> dict:
+    query = query.strip()
+    if not query:
+        return {"results": [], "source": None}
+
+    def run():
+        if config.TMDB_API_KEY:
+            res = tmdb_search(query)
+            res.sort(key=lambda m: -(m["popularity"] or 0) * (1 + (m["votes"] or 0) / 1000))
+            return {"results": res, "source": "TMDB"}
+        return {"results": wiki_search(query), "source": "Wikipedia"}
+
+    return cached(f"search:{int(bool(config.TMDB_API_KEY))}:{query.lower()}", 1, run, refresh)
+
+
+def report(movie_id: str, predict: PredictFn, topics: TopicFn | None = None, refresh: bool = False) -> dict:
+    """Fetch every source for one movie (each failure is reported, not fatal) and analyse it."""
+
+    def run():
+        movie: dict = {}
+        reviews: list[Review] = []
+        src_status: dict[str, dict] = {}
+
+        if movie_id.startswith("tmdb:"):
+            tid = movie_id.split(":", 1)[1]
+            movie = tmdb_details(tid)
+            try:
+                rs = tmdb_reviews(tid)
+                reviews += rs
+                src_status["TMDB"] = {"ok": True, "count": len(rs), "url": movie["tmdb_url"] + "/reviews"}
+            except LiveError as exc:
+                src_status["TMDB"] = {"ok": False, "error": str(exc)}
+            if movie.get("imdb_id"):
+                try:
+                    movie["omdb"] = omdb_scores(movie["imdb_id"])
+                    src_status["OMDb"] = {"ok": True, "count": len(movie["omdb"]["scores"]),
+                                          "url": movie["omdb"]["imdb_url"]}
+                except LiveError as exc:
+                    src_status["OMDb"] = {"ok": False, "error": str(exc)}
+            page = None
+            try:
+                page = wiki_find_page(movie["title"], movie.get("year", ""))
+            except LiveError as exc:
+                src_status["Wikipedia"] = {"ok": False, "error": str(exc)}
+        elif movie_id.startswith("wiki:"):
+            page = movie_id.split(":", 1)[1]
+            movie = wiki_summary(page)
+            m = re.search(r"\((\d{4})", page)
+            movie["year"] = m.group(1) if m else ""
+        else:
+            raise LiveError("unknown movie id")
+
+        if page:
+            try:
+                rs, url = wiki_critics(page)
+                reviews += rs
+                movie.setdefault("wiki_url", f"https://en.wikipedia.org/wiki/{page.replace(' ', '_')}")
+                src_status["Wikipedia"] = {"ok": True, "count": len(rs), "url": url or movie["wiki_url"]}
+            except LiveError as exc:
+                src_status["Wikipedia"] = {"ok": False, "error": str(exc)}
+
+        store_reviews(movie_id, reviews)
+        return {
+            "id": movie_id, "movie": movie, "source_status": src_status,
+            "fetched_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "analysis": analyse(reviews, predict, topics),
+        }
+
+    return cached(f"report:{movie_id}", config.LIVE_CACHE_HOURS, run, refresh)

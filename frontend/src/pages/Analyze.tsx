@@ -6,7 +6,7 @@ import { useAction } from "../useApi";
 import HighlightedText from "../components/HighlightedText";
 import {
   Badge, Button, Card, CardTitle, ConfidenceRow, Empty, ErrorNote, Kbd, Legend, LoadingBlock, Meter, PageHeader,
-  PolarityBar, Section, SentimentBadge, Spinner, Textarea,
+  PolarityBar, Section, SentimentBadge, Spinner, Tabs, Textarea,
 } from "../components/ui";
 
 const PRESETS = [
@@ -22,6 +22,7 @@ export default function Analyze() {
   const loc = useLocation() as { state?: { text?: string } };
   const [text, setText] = useState(loc.state?.text ?? "");
   const { data, error, loading, run } = useAction((t: string) => post("/analyze", { text: t }));
+  const [tab, setTab] = useState<"models" | "drivers" | "pipeline" | "similar">("models");
 
   useEffect(() => { if (loc.state?.text) run(loc.state.text); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -69,14 +70,13 @@ export default function Analyze() {
         )}
         {data && (
           <div className={loading ? "opacity-60 transition-opacity" : "transition-opacity"}>
-            <div className="grid gap-6 lg:grid-cols-3">
-              <div className="space-y-6 lg:col-span-2">
+            <div className="space-y-6">
                 <Card>
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                       <div className="text-[12.5px] font-medium text-muted">Verdict</div>
                       <div className="mt-1.5 flex items-center gap-3">
-                        <span className="text-[30px] font-semibold tracking-[-0.03em]" style={{ color: avg >= 0.5 ? "#1b5fae" : "#b24a17" }}>
+                        <span className="text-[30px] font-semibold tracking-[-0.03em]" style={{ color: avg >= 0.5 ? "var(--pos-text)" : "var(--neg-text)" }}>
                           {avg >= 0.5 ? "Positive" : "Negative"}
                         </span>
                         <Badge tone="outline">{agree} of {preds.length} models agree</Badge>
@@ -95,7 +95,13 @@ export default function Analyze() {
                     <HighlightedText text={data.cleaning.cleaned} spans={data.highlights} />
                   </div>
                 </Card>
-
+              <Tabs value={tab} onChange={setTab} className="!mb-0" tabs={[
+                { value: "models", label: "Models", count: preds.length },
+                { value: "drivers", label: "Drivers & topics" },
+                { value: "pipeline", label: "Pipeline" },
+                { value: "similar", label: "Similar reviews", count: data.similar.length },
+              ]} />
+              {tab === "models" && <div className="fade-up">
                 <Card>
                   <CardTitle title="Every model's opinion" subtitle="Rule-based, statistical and deep-learning approaches on the same text" />
                   <div className="divide-y divide-line-2">
@@ -113,9 +119,8 @@ export default function Analyze() {
                     ))}
                   </div>
                 </Card>
-              </div>
-
-              <div className="space-y-6">
+              </div>}
+              {tab === "drivers" && <div className="fade-up grid gap-6 lg:grid-cols-3">
                 <Card>
                   <CardTitle title="Key drivers" subtitle="TF-IDF weight × coefficient" />
                   <div className="space-y-2.5">
@@ -137,7 +142,7 @@ export default function Analyze() {
                     {data.topics.map((t: { id: number; label: string; weight: number }) => (
                       <div key={t.id}>
                         <div className="mb-1 flex justify-between text-[13px]"><span className="truncate text-ink-2">{t.label}</span><span className="tabular-nums text-subtle">{pct(t.weight, 0)}</span></div>
-                        <Meter value={t.weight} color="#2b2f38" />
+                        <Meter value={t.weight} color="var(--ink-2)" />
                       </div>
                     ))}
                   </div>
@@ -152,18 +157,17 @@ export default function Analyze() {
                     <div className="mt-3 space-y-1.5">
                       {data.cleaning.entities.map((e: { kind: string; value: string }, i: number) => (
                         <div key={i} className="flex items-center gap-2 text-[12.5px]">
-                          <ShieldCheck className="h-3.5 w-3.5 text-[#12a37a]" />
+                          <ShieldCheck className="h-3.5 w-3.5 text-[#22c55e]" />
                           <Badge tone="outline">{e.kind}</Badge>
-                          <span className="truncate font-mono text-muted line-through decoration-[#c4c7cf]">{e.value}</span>
+                          <span className="truncate font-mono text-muted line-through decoration-subtle">{e.value}</span>
                         </div>
                       ))}
                     </div>
                   )}
                 </Card>
-              </div>
-            </div>
-
-            <Card className="mt-6">
+              </div>}
+              {tab === "pipeline" && <div className="fade-up">
+            <Card>
               <CardTitle title="Preprocessing trace" subtitle="Tokenisation → stop-word removal (negations kept) → lemmatisation → POS tags → integer encoding → padding" />
               <div className="space-y-5">
                 <Section title={`Tokens · ${data.pipeline.tokens.length}`}>
@@ -184,7 +188,7 @@ export default function Analyze() {
                 </Section>
                 {data.pipeline.encoded.length > 0 && (
                   <Section title="Integer encoding → padded sequence (deep-learning input)">
-                    <div className="overflow-x-auto rounded-lg bg-[#fafafb] p-3 font-mono text-[12px] leading-relaxed text-muted">
+                    <div className="overflow-x-auto rounded-lg bg-raise p-3 font-mono text-[12px] leading-relaxed text-muted">
                       [{data.pipeline.padded.join(", ")}]
                     </div>
                     <div className="mt-1.5 text-[12px] text-subtle">Index 0 = padding, 1 = out-of-vocabulary, 2+ = frequency rank in the training vocabulary.</div>
@@ -192,8 +196,9 @@ export default function Analyze() {
                 )}
               </div>
             </Card>
-
-            <Card className="mt-6">
+              </div>}
+              {tab === "similar" && <div className="fade-up">
+            <Card>
               <CardTitle title="Closest reviews in the corpus" subtitle="TF-IDF vectors, cosine similarity" />
               <div className="grid gap-4 md:grid-cols-3">
                 {data.similar.map((s: { id: number; score: number; text: string; label: number }) => (
@@ -206,8 +211,10 @@ export default function Analyze() {
                   </div>
                 ))}
               </div>
-              <a href="/search" className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-ink hover:underline">Open similar-review search <ArrowRight className="h-3.5 w-3.5" /></a>
+              <a href="/app/search" className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-ink hover:underline">Open similar-review search <ArrowRight className="h-3.5 w-3.5" /></a>
             </Card>
+              </div>}
+            </div>
           </div>
         )}
       </div>
@@ -223,8 +230,8 @@ function TokenRow({ tokens, dim, neg }: { tokens: string[]; dim?: Set<string>; n
         const isDim = dim?.has(t) && !isNeg;
         return (
           <span key={i} className={
-            isNeg ? "rounded-md border border-[#f0c9b4] bg-neg-soft px-1.5 py-0.5 text-[12.5px] font-medium text-[#b24a17]"
-              : isDim ? "rounded-md px-1.5 py-0.5 text-[12.5px] text-subtle line-through decoration-[#d3d5db]"
+            isNeg ? "rounded-md border border-neg/30 bg-neg-soft px-1.5 py-0.5 text-[12.5px] font-medium text-neg-text"
+              : isDim ? "rounded-md px-1.5 py-0.5 text-[12.5px] text-subtle line-through decoration-subtle"
                 : "rounded-md bg-line-2 px-1.5 py-0.5 text-[12.5px] text-ink-2"
           }>{t}</span>
         );

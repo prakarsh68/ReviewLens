@@ -54,7 +54,7 @@ export default function DataStudio() {
           <button onClick={() => fileRef.current?.click()}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) setFile(f); }}
-            className="flex w-full flex-col items-center justify-center rounded-xl border border-dashed border-[#d6d8de] bg-[#fafafb] px-6 py-10 text-center transition hover:border-[#b9bcc5] hover:bg-white">
+            className="flex w-full flex-col items-center justify-center rounded-xl border border-dashed border-line bg-raise px-6 py-10 text-center transition hover:border-subtle hover:bg-card">
             <UploadCloud className="mb-3 h-7 w-7 text-subtle" strokeWidth={1.5} />
             <div className="text-[14px] font-medium text-ink">{file ? file.name : "Drop a CSV here or click to browse"}</div>
             <div className="mt-1 text-[12.5px] text-muted">
@@ -101,9 +101,9 @@ export default function DataStudio() {
                 <div className="h-[220px]">
                   <ResponsiveContainer>
                     <BarChart data={hist} barCategoryGap={2}>
-                      <XAxis dataKey="bin" tick={{ fontSize: 11, fill: "#8a8f9b" }} axisLine={false} tickLine={false} interval={1} />
-                      <YAxis tick={{ fontSize: 11, fill: "#8a8f9b" }} axisLine={false} tickLine={false} width={36} />
-                      <Tooltip cursor={{ fill: "#f4f5f7" }} content={<ChartTooltip />} />
+                      <XAxis dataKey="bin" tick={{ fontSize: 11, fill: "var(--subtle)" }} axisLine={false} tickLine={false} interval={1} />
+                      <YAxis tick={{ fontSize: 11, fill: "var(--subtle)" }} axisLine={false} tickLine={false} width={36} />
+                      <Tooltip cursor={{ fill: "var(--surface-2)" }} content={<ChartTooltip />} />
                       <Bar dataKey="count" name="Reviews" radius={[4, 4, 0, 0]}>
                         {hist.map((h: { bin: string; fill: string }) => <Cell key={h.bin} fill={h.fill} />)}
                       </Bar>
@@ -131,8 +131,8 @@ export default function DataStudio() {
               </Card>
             </div>
             <div className="grid gap-6 lg:grid-cols-2">
-              <Card><CardTitle title="Praised" subtitle="Top terms in positive reviews" /><WordCloud words={r.positive_keywords} color="#1b5fae" max={30} /></Card>
-              <Card><CardTitle title="Criticised" subtitle="Top terms in negative reviews" /><WordCloud words={r.negative_keywords} color="#b24a17" max={30} /></Card>
+              <Card><CardTitle title="Praised" subtitle="Top terms in positive reviews" /><WordCloud words={r.positive_keywords} color="var(--pos-text)" max={30} /></Card>
+              <Card><CardTitle title="Criticised" subtitle="Top terms in negative reviews" /><WordCloud words={r.negative_keywords} color="var(--neg-text)" max={30} /></Card>
             </div>
             <Card pad={false}>
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
@@ -144,12 +144,12 @@ export default function DataStudio() {
               </div>
               <div className="scrollbar-thin max-h-[520px] overflow-y-auto">
                 <table className="w-full text-left text-[13px]">
-                  <thead className="sticky top-0 bg-[#fafafb] text-[11.5px] uppercase tracking-wider text-subtle">
+                  <thead className="sticky top-0 bg-raise text-[11.5px] uppercase tracking-wider text-subtle">
                     <tr><th className="px-6 py-2.5 font-medium">Review</th><th className="px-3 py-2.5 font-medium">Topic</th><th className="px-3 py-2.5 font-medium">Sentiment</th><th className="px-6 py-2.5 font-medium">Confidence</th></tr>
                   </thead>
                   <tbody className="divide-y divide-line-2">
                     {rows.map((x: { i: number; text: string; topic: string; positive: number }) => (
-                      <tr key={x.i} className="align-top hover:bg-[#fafafb]">
+                      <tr key={x.i} className="align-top hover:bg-raise">
                         <td className="max-w-[560px] px-6 py-3 text-ink-2"><span className="line-clamp-2">{x.text}</span></td>
                         <td className="px-3 py-3"><Badge tone="outline">{x.topic ?? "—"}</Badge></td>
                         <td className="px-3 py-3"><SentimentBadge label={x.positive >= 0.5 ? "positive" : "negative"} /></td>

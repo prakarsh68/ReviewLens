@@ -46,7 +46,7 @@ export default function Autocomplete() {
         <Card className="lg:col-span-2">
           <div className="relative">
             <div aria-hidden className="pointer-events-none absolute inset-0 whitespace-pre-wrap break-words rounded-xl border border-transparent px-5 py-4 text-[19px] leading-[1.7] tracking-[-0.01em]">
-              <span className="text-transparent">{text}</span><span className="text-[#b5b9c2]">{ghost}</span>
+              <span className="text-transparent">{text}</span><span className="text-subtle">{ghost}</span>
             </div>
             <textarea
               ref={ref}
@@ -56,14 +56,14 @@ export default function Autocomplete() {
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Tab" && ghost) { e.preventDefault(); accept(); } }}
               spellCheck={false}
-              className="relative w-full resize-none rounded-xl border border-line bg-transparent px-5 py-4 text-[19px] leading-[1.7] tracking-[-0.01em] text-ink caret-ink outline-none transition focus:border-[#c9ccd4] focus:ring-4 focus:ring-[#eef0f4]"
+              className="relative w-full resize-none rounded-xl border border-line bg-transparent px-5 py-4 text-[19px] leading-[1.7] tracking-[-0.01em] text-ink caret-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-[var(--accent-soft)]"
             />
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               {res?.suggestions.map((s, i) => (
                 <button key={s.word} onClick={() => accept(s.word)}
-                  className={i === 0 ? "rounded-lg bg-ink px-3 py-1.5 text-[13.5px] font-medium text-white transition hover:bg-ink-2" : "rounded-lg border border-line bg-white px-3 py-1.5 text-[13.5px] font-medium text-ink transition hover:border-[#c9ccd4]"}>
+                  className={i === 0 ? "rounded-lg bg-ink px-3 py-1.5 text-[13.5px] font-medium text-canvas transition hover:bg-ink-2" : "rounded-lg border border-line bg-card px-3 py-1.5 text-[13.5px] font-medium text-ink transition hover:border-subtle"}>
                   {s.word}
                 </button>
               ))}
@@ -72,7 +72,7 @@ export default function Autocomplete() {
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line-2 pt-4 text-[12.5px] text-muted">
             <span>Start with</span>
-            {STARTERS.map((s) => <button key={s} onClick={() => { setText(s + " "); ref.current?.focus(); }} className="rounded-full border border-line px-3 py-1 text-[12.5px] transition hover:border-[#c9ccd4] hover:text-ink">{s}</button>)}
+            {STARTERS.map((s) => <button key={s} onClick={() => { setText(s + " "); ref.current?.focus(); }} className="rounded-full border border-line px-3 py-1 text-[12.5px] transition hover:border-subtle hover:text-ink">{s}</button>)}
             <button onClick={() => { setText(""); ref.current?.focus(); }} className="ml-auto text-[12.5px] text-subtle hover:text-ink">Clear</button>
           </div>
         </Card>
@@ -91,7 +91,7 @@ export default function Autocomplete() {
               <div>
                 <div className="mb-1.5 text-[12px] text-muted">Highest-order n-gram that matched</div>
                 <div className="flex gap-1.5">
-                  {[3, 2, 1].map((o) => <span key={o} className={o === res.order_used ? "rounded-md bg-ink px-2.5 py-1 text-[12.5px] font-medium text-white" : "rounded-md bg-line-2 px-2.5 py-1 text-[12.5px] text-subtle"}>{ORDER[o]}</span>)}
+                  {[3, 2, 1].map((o) => <span key={o} className={o === res.order_used ? "rounded-md bg-ink px-2.5 py-1 text-[12.5px] font-medium text-canvas" : "rounded-md bg-line-2 px-2.5 py-1 text-[12.5px] text-subtle"}>{ORDER[o]}</span>)}
                 </div>
               </div>
               <div>
@@ -100,7 +100,7 @@ export default function Autocomplete() {
                   {res.suggestions.map((s) => (
                     <div key={s.word} className="grid grid-cols-[84px_1fr_44px] items-center gap-3 text-[13px]">
                       <span className="truncate text-ink-2">{s.word}</span>
-                      <Meter value={s.score / (res.suggestions[0]?.score || 1)} color="#257de0" height={5} />
+                      <Meter value={s.score / (res.suggestions[0]?.score || 1)} color="var(--m-logreg)" height={5} />
                       <span className="text-right tabular-nums text-subtle">{s.score.toFixed(3)}</span>
                     </div>
                   ))}
@@ -115,15 +115,15 @@ export default function Autocomplete() {
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
           <Card className="lg:col-span-2">
             <CardTitle title="Perplexity on 1,000 held-out reviews" subtitle="Lower is better. Add-one smoothing gives the unseen n-grams of higher orders too much mass, so it gets worse; interpolation fixes that."
-              right={<Legend items={[{ label: "Add-one", color: "#e8652a" }, { label: "Interpolated", color: "#257de0" }]} />} />
+              right={<Legend items={[{ label: "Add-one", color: "var(--m-vader)" }, { label: "Interpolated", color: "var(--m-logreg)" }]} />} />
             <div className="h-[230px]">
               <ResponsiveContainer>
                 <BarChart data={perp} margin={{ left: 0 }} barGap={2} barCategoryGap="28%">
-                  <XAxis dataKey="name" tick={{ fontSize: 12.5, fill: "#2b2f38" }} axisLine={false} tickLine={false} />
-                  <YAxis scale="log" domain={[100, "auto"]} allowDataOverflow tick={{ fontSize: 11, fill: "#8a8f9b" }} axisLine={false} tickLine={false} tickFormatter={(v) => num(Math.round(v))} />
-                  <Tooltip cursor={{ fill: "#f4f5f7" }} content={<ChartTooltip format={(v) => v.toFixed(1)} />} />
-                  <Bar dataKey="perplexity" name="Add-one" radius={[4, 4, 0, 0]}>{perp.map((p: { name: string }) => <Cell key={p.name} fill="#e8652a" />)}</Bar>
-                  <Bar dataKey="perplexity_interpolated" name="Interpolated" radius={[4, 4, 0, 0]}>{perp.map((p: { name: string }) => <Cell key={p.name} fill="#257de0" />)}</Bar>
+                  <XAxis dataKey="name" tick={{ fontSize: 12.5, fill: "var(--ink-2)" }} axisLine={false} tickLine={false} />
+                  <YAxis scale="log" domain={[100, "auto"]} allowDataOverflow tick={{ fontSize: 11, fill: "var(--subtle)" }} axisLine={false} tickLine={false} tickFormatter={(v) => num(Math.round(v))} />
+                  <Tooltip cursor={{ fill: "var(--surface-2)" }} content={<ChartTooltip format={(v) => v.toFixed(1)} />} />
+                  <Bar dataKey="perplexity" name="Add-one" radius={[4, 4, 0, 0]}>{perp.map((p: { name: string }) => <Cell key={p.name} fill="var(--m-vader)" />)}</Bar>
+                  <Bar dataKey="perplexity_interpolated" name="Interpolated" radius={[4, 4, 0, 0]}>{perp.map((p: { name: string }) => <Cell key={p.name} fill="var(--m-logreg)" />)}</Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>

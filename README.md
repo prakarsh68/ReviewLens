@@ -2,10 +2,14 @@
 
 **Review intelligence built from the NLP & Text Mining course (Chapter 7).**
 Give ReviewLens a pile of customer reviews from a dataset, a CSV or a scraped page. It cleans them, reports
-sentiment from five models, finds themes and similar reviews, and suggests the next word as you type. All of it
-runs in a fast, clean web dashboard.
+sentiment from five models, finds themes and similar reviews, and suggests the next word as you type.
+**Search any movie** and ReviewLens pulls its reviews live from TMDB, IMDb / Rotten Tomatoes / Metacritic (via OMDb)
+and Wikipedia, then shows the overall verdict, each source's take and what people praise or criticise.
+It all runs in a clean dark/light web app with a yellow-and-black theme.
 
-![Overview](docs/screenshots/overview.png)
+![Landing page](docs/screenshots/landing.png)
+
+![Live movie report](docs/screenshots/movie.png)
 
 ## Results (IMDB 50k, 10,000-review stratified test set)
 
@@ -48,6 +52,24 @@ The first run installs the dependencies and downloads IMDB 50k and the NLTK data
 | `./run.sh train` | Retrains everything on the full dataset |
 | `./run.sh test` | Runs the test suite |
 
+### Live movie reviews (free API keys)
+
+```bash
+cp .env.example .env       # Windows: copy .env.example .env
+```
+
+Put two free keys in `.env` and restart the server. The models do not need retraining.
+
+| Key | Where to get it | What it adds |
+|---|---|---|
+| `TMDB_API_KEY` | themoviedb.org → Settings → API (the v3 key or the v4 read token both work) | Movie search, posters and user reviews |
+| `OMDB_API_KEY` | omdbapi.com/apikey.aspx (free tier, 1,000 calls/day) | IMDb, Rotten Tomatoes and Metacritic scores |
+
+Wikipedia needs no key. Without keys, search falls back to Wikipedia and its critical-response section.
+Results are cached in SQLite for 6 hours (`REVIEWLENS_CACHE_HOURS`); **Fetch again** on the Sources tab refreshes them.
+To try the feature offline with a fictional sample film, start the API with
+`REVIEWLENS_LIVE_FIXTURES=tests/fixtures/live` and search for “northern”.
+
 <details>
 <summary>Manual setup</summary>
 
@@ -65,6 +87,7 @@ python -m reviewlens serve             # http://localhost:8000
 
 | View | What you see | Course topic |
 |---|---|---|
+| **Movie reviews (live)** | Search any film, then: the ReviewLens score next to IMDb / RT / Metacritic / TMDB, a positive / mixed / negative split, aspect sentiment (acting, story, pacing, music…) with quotes, praised and criticised keywords, every review filterable by website and type, and per-source status | 1.2, 2.x, 3.3, 3.4 |
 | **Analyze a review** | All five models' verdicts, word-level highlighting of what drove the verdict, the full preprocessing trace (tokens → lemmas → POS → integer encoding → padding), the topic mix and the closest reviews | 1.3, 2.1–2.7, 3.2–3.4, 4.1 |
 | **Data studio** | Upload a CSV, scrape a URL (robots.txt respected) or paste reviews, and get a batch report: sentiment, themes, praised and criticised terms | 1.2 |
 | **Text explorer** | Word clouds, top and distinctive keywords, POS distribution, review lengths, stemming vs lemmatisation, bigrams | 2.1–2.4, 1.6 |
@@ -77,8 +100,9 @@ python -m reviewlens serve             # http://localhost:8000
 
 | | |
 |---|---|
-| ![Analyze](docs/screenshots/analyze.png) | ![Models](docs/screenshots/models.png) |
-| ![Topics](docs/screenshots/topics.png) | ![Embeddings](docs/screenshots/embeddings.png) |
+| ![Aspect sentiment (light theme)](docs/screenshots/movie-aspects.png) | ![Analyze](docs/screenshots/analyze.png) |
+| ![Models](docs/screenshots/models.png) | ![Topics (light theme)](docs/screenshots/topics.png) |
+| ![Embeddings](docs/screenshots/embeddings.png) | |
 
 ## Architecture
 
