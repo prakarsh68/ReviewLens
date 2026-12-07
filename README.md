@@ -84,6 +84,38 @@ python -m reviewlens serve             # http://localhost:8000
 ```
 </details>
 
+## Deploy
+
+ReviewLens ships as one Docker image (`Dockerfile`): the React app is built and served by FastAPI. It needs about
+650 MB of RAM with the Keras models loaded, so the easiest free host is a **Hugging Face Space** (Docker, 16 GB RAM).
+
+1. Train once on your machine (`./run.sh` or `.\run.ps1`). The image uses your `models/` folder and
+   `data/processed/reviewlens.db` as they are.
+2. Create a free account at huggingface.co and an access token with **Write** access
+   (Settings → Access Tokens).
+3. Deploy:
+
+```bash
+pip install huggingface_hub
+hf auth login
+python scripts/deploy_space.py YOUR-USERNAME/reviewlens
+```
+
+The script creates the Space, uploads the code, models and corpus (about 400 MB), and stores `TMDB_API_KEY` and
+`OMDB_API_KEY` from your `.env` as private Space secrets. The app is live at
+`https://YOUR-USERNAME-reviewlens.hf.space` about 10 minutes later. Run the same command to redeploy.
+A free Space sleeps after two days without visitors and wakes on the next visit (about a minute). The live-review
+cache starts empty after each restart.
+
+Any other Docker host works too (Render, Railway, Fly.io, a VPS): build the image from a folder that has your
+`models/` and `data/processed/reviewlens.db`, give it at least 1 GB of RAM, and set the two API keys as environment
+variables. The container listens on `$PORT` (default 7860).
+
+```bash
+docker build -t reviewlens .
+docker run -p 7860:7860 -e TMDB_API_KEY=... -e OMDB_API_KEY=... reviewlens
+```
+
 ## What's inside
 
 The app has five pages in a cinema-themed sidebar (Home, Movie reviews, Compare movies, Check a review and
