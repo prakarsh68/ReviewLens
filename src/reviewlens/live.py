@@ -55,8 +55,21 @@ class FixtureSession:
 
         self.folder = Path(folder)
 
+    @staticmethod
+    def _key(url: str, params: dict) -> str:
+        """What makes a request specific: the TMDB movie id, the IMDb id or the Wikipedia query/page."""
+        m = re.search(r"/movie/(\d+)", url)
+        if m:
+            return m.group(1)
+        if params.get("i"):
+            return params["i"]
+        text = str(params.get("srsearch") or params.get("page") or "")
+        return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
     def _name(self, url: str, params: dict) -> str:
         if "themoviedb" in url:
+            if "/trending/" in url:
+                return "tmdb_trending.json"
             if "/search/" in url:
                 return "tmdb_search.json"
             if url.endswith("/reviews"):
@@ -71,7 +84,11 @@ class FixtureSession:
         return "wiki_sections.json" if params.get("prop") == "sections" else "wiki_section_text.json"
 
     def get(self, url, params=None, headers=None, timeout=None):
-        path = self.folder / self._name(url, params or {})
+        params = params or {}
+        name = self._name(url, params)
+        key = self._key(url, params)
+        specific = self.folder / name.replace(".json", f"__{key}.json")
+        path = specific if key and specific.exists() else self.folder / name
 
         class Resp:
             status_code = 200 if path.exists() else 404
@@ -206,6 +223,20 @@ def tmdb_search(query: str) -> list[dict]:
             "popularity": m.get("popularity", 0),
         })
     return out
+
+
+def tmdb_trending() -> list[dict]:
+    data = _tmdb("/trending/movie/week")
+    return [{
+        "id": f"tmdb:{m['id']}",
+        "title": m.get("title") or m.get("original_title"),
+        "year": _year(m.get("release_date")),
+        "overview": m.get("overview", ""),
+        "poster": _img(m.get("poster_path"), "w342"),
+        "backdrop": _img(m.get("backdrop_path"), "w780"),
+        "rating": m.get("vote_average"),
+        "votes": m.get("vote_count"),
+    } for m in data.get("results", [])[:18]]
 
 
 def tmdb_details(tmdb_id: str) -> dict:
@@ -593,3 +624,85 @@ def report(movie_id: str, predict: PredictFn, topics: TopicFn | None = None, ref
         }
 
     return cached(f"report:{movie_id}", config.LIVE_CACHE_HOURS, run, refresh)
+
+
+def trending(refresh: bool = False) -> dict:
+    """This week's trending films (TMDB). Without a key the frontend falls back to a fixed list."""
+    if not config.TMDB_API_KEY:
+        return {"results": [], "source": None}
+    return cached("trending", 3, lambda: {"results": tmdb_trending(), "source": "TMDB"}, refresh)
+
+
+# ---------------------------------------------------------------------------- compare
+CRITIC_ORDER = ["Internet Movie Database", "Rotten Tomatoes", "Metacritic"]
+
+
+def compare(a_id: str, b_id: str, predict: PredictFn, topics: TopicFn | None = None, refresh: bool = False) -> dict:
+    """Two movie reports side by side, plus an aspect-by-aspect face-off and a one-line verdict."""
+    if a_id == b_id:
+        raise LiveError("pick two different movies")
+    a = report(a_id, predict, topics, refresh)
+    b = report(b_id, predict, topics, refresh)
+    return {"a": a, "b": b, **compare_analyses(a, b)}
+
+
+def compare_analyses(a: dict, b: dict, min_mentions: int = 2, margin: int = 5) -> dict:
+    ta, tb = a["movie"].get("title", "Movie A"), b["movie"].get("title", "Movie B")
+    xa, xb = a["analysis"], b["analysis"]
+    asp_a = {x["aspect"]: x for x in xa.get("aspects", []) if x["mentions"] >= min_mentions}
+    asp_b = {x["aspect"]: x for x in xb.get("aspects", []) if x["mentions"] >= min_mentions}
+
+    rows, wins = [], {"a": [], "b": []}
+    for name in ASPECTS:
+        if name not in asp_a and name not in asp_b:
+            continue
+        sa = round(100 * asp_a[name]["score"]) if name in asp_a else None
+        sb = round(100 * asp_b[name]["score"]) if name in asp_b else None
+        winner = None
+        if sa is not None and sb is not None and abs(sa - sb) >= margin:
+            winner = "a" if sa > sb else "b"
+            wins[winner].append(name)
+        rows.append({"aspect": name, "a": sa, "b": sb, "winner": winner,
+                     "a_mentions": asp_a.get(name, {}).get("mentions", 0),
+                     "b_mentions": asp_b.get(name, {}).get("mentions", 0)})
+    rows.sort(key=lambda r: -(r["a_mentions"] + r["b_mentions"]))
+
+    def critic(rep_: dict) -> dict:
+        return {s["source"]: s for s in (rep_["movie"].get("omdb") or {}).get("scores", [])}
+
+    ca, cb = critic(a), critic(b)
+    critics = []
+    for src in CRITIC_ORDER:
+        if src in ca or src in cb:
+            na, nb = ca.get(src, {}).get("normalised"), cb.get(src, {}).get("normalised")
+            critics.append({"source": src, "a": ca.get(src, {}).get("value"), "b": cb.get(src, {}).get("value"),
+                            "winner": None if na is None or nb is None or na == nb else ("a" if na > nb else "b")})
+
+    score_a, score_b = xa.get("score"), xb.get("score")
+    overall = None
+    if xa.get("n") and xb.get("n") and abs(score_a - score_b) >= margin:
+        overall = "a" if score_a > score_b else "b"
+    return {"aspects": rows, "critics": critics, "overall": overall,
+            "bottom_line": bottom_line(ta, tb, score_a if xa.get("n") else None, score_b if xb.get("n") else None,
+                                       overall, wins)}
+
+
+def bottom_line(ta: str, tb: str, sa: int | None, sb: int | None, overall: str | None, wins: dict) -> str:
+    if sa is None or sb is None:
+        missing = ta if sa is None else tb
+        return f"There are not enough reviews of {missing} to compare yet."
+    if overall is None:
+        first = f"Reviewers feel about the same about {ta} and {tb}."
+    else:
+        best, other = (ta, tb) if overall == "a" else (tb, ta)
+        first = f"{best} is better reviewed than {other}."
+    parts = [first]
+    wa, wb = wins["a"][:3], wins["b"][:3]
+    if wa and wb:
+        parts.append(f"{ta} wins on {_join(wa)}; {tb} wins on {_join(wb)}.")
+    elif wa:
+        parts.append(f"{ta} also comes out ahead on {_join(wa)}.")
+    elif wb:
+        parts.append(f"{tb} also comes out ahead on {_join(wb)}.")
+    return " ".join(parts)
+

@@ -103,6 +103,7 @@ export default function Landing() {
             <a href="#how" className="transition hover:text-ink">How it works</a>
           </nav>
           <div className="flex items-center gap-2">
+            <Link to="/app/methodology" className="transition hover:text-ink">How the models work</Link>
             <a href="https://github.com/prakarsh68/ReviewLens" target="_blank" rel="noreferrer" className="hidden h-9 w-9 place-items-center rounded-xl border border-line bg-card text-muted transition hover:text-ink sm:grid" aria-label="GitHub"><Code2 className="h-4 w-4" /></a>
             <ThemeToggle />
             <Button size="sm" className="h-9 px-4" onClick={() => nav("/app")}>Open app <ArrowRight className="h-3.5 w-3.5" /></Button>

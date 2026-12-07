@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  ArrowLeft, CheckCircle2, Clapperboard, ExternalLink, KeyRound, RefreshCw, Search as SearchIcon, Star, ThumbsDown, ThumbsUp, XCircle,
+  ArrowLeft, CheckCircle2, Clapperboard, ExternalLink, KeyRound, RefreshCw, Search as SearchIcon, Star, Swords, ThumbsDown, ThumbsUp, XCircle,
 } from "lucide-react";
 import { get, num, pct } from "../api";
 import { useApi } from "../useApi";
@@ -178,10 +178,10 @@ function Report({ id }: { id: string }) {
   }, [m, a, id]);
   const reviews: Rev[] = useMemo(() => (a?.reviews ?? []).filter((r: Rev) => (src === "all" || r.source === src) && (kind === "all" || r.type === kind)), [a, src, kind]);
 
-  if (error) return <><BackLink onClick={() => nav(-1)} /><ErrorNote message={error} /></>;
+  if (error) return <><div className="mb-6"><BackLink onClick={() => nav(-1)} /></div><ErrorNote message={error} /></>;
   if (loading || !data) return (
     <>
-      <BackLink onClick={() => nav(-1)} />
+      <div className="mb-6"><BackLink onClick={() => nav(-1)} /></div>
       <div className="flex gap-7"><Skeleton className="h-[270px] w-[180px] shrink-0" /><div className="flex-1 space-y-4"><Skeleton className="h-10 w-2/3" /><Skeleton className="h-5 w-1/3" /><Skeleton className="h-24 w-full" /></div></div>
       <div className="mt-8 flex items-center gap-3 text-[13.5px] text-muted"><Spinner /> Gathering reviews from every source…</div>
     </>
@@ -198,7 +198,10 @@ function Report({ id }: { id: string }) {
 
   return (
     <>
-      <BackLink onClick={() => nav(`/app/movies`)} />
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <BackLink onClick={() => nav(`/app/movies`)} />
+        <Button variant="secondary" size="sm" onClick={() => nav(`/app/compare?a=${encodeURIComponent(id)}`)}><Swords className="h-3.5 w-3.5" />Compare with…</Button>
+      </div>
       {/* hero */}
       <div className="relative mb-10 overflow-hidden rounded-3xl border border-line bg-card">
         {m.backdrop && <img src={m.backdrop} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />}
@@ -352,7 +355,7 @@ function Report({ id }: { id: string }) {
 }
 
 function BackLink({ onClick }: { onClick: () => void }) {
-  return <button onClick={onClick} className="mb-6 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted transition hover:text-ink"><ArrowLeft className="h-4 w-4" />Back to search</button>;
+  return <button onClick={onClick} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted transition hover:text-ink"><ArrowLeft className="h-4 w-4" />Back to search</button>;
 }
 
 export default function Movies() {

@@ -1,0 +1,50 @@
+{
+ "id": 900002,
+ "title": "Northern Lights II (sample)",
+ "release_date": "2026-02-06",
+ "tagline": "The signal returns.",
+ "overview": "SAMPLE DATA for offline demos and tests. A fictional sequel used to demonstrate the comparison view.",
+ "genres": [
+  {
+   "id": 18,
+   "name": "Drama"
+  },
+  {
+   "id": 878,
+   "name": "Science Fiction"
+  },
+  {
+   "id": 9648,
+   "name": "Mystery"
+  }
+ ],
+ "runtime": 141,
+ "poster_path": null,
+ "backdrop_path": null,
+ "imdb_id": "tt0000002",
+ "vote_average": 5.1,
+ "vote_count": 240,
+ "credits": {
+  "cast": [
+   {
+    "name": "Sample Actor One"
+   },
+   {
+    "name": "Sample Actor Two"
+   },
+   {
+    "name": "Sample Actor Three"
+   }
+  ],
+  "crew": [
+   {
+    "name": "Sample Director",
+    "job": "Director"
+   },
+   {
+    "name": "Sample Composer",
+    "job": "Original Music Composer"
+   }
+  ]
+ }
+}

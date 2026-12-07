@@ -97,3 +97,30 @@ def test_summary_is_plain_english():
     assert verdict(68) == "Liked" and verdict(20) == "Panned"
     assert text.startswith("Reviewers mostly like this film.")
     assert "acting" in text and "pacing" in text and "ending" not in text
+
+
+def test_trending_lists_movies():
+    res = live.trending()["results"]
+    assert res[0]["id"] == "tmdb:900001" and res[1]["title"].startswith("Northern Lights II")
+
+
+def test_compare_two_movies():
+    r = live.compare("tmdb:900001", "tmdb:900002", fake_predict)
+    assert r["a"]["movie"]["title"] != r["b"]["movie"]["title"]
+    assert [c["winner"] for c in r["critics"]] == ["a", "a", "a"]  # 7.6 vs 5.8, 84% vs 41%, 71 vs 48
+    assert r["aspects"] and all(set(x) >= {"aspect", "a", "b", "winner"} for x in r["aspects"])
+    assert "Northern Lights" in r["bottom_line"]
+    assert "Wikipedia" not in r["b"]["source_status"]  # the sequel has no Wikipedia page
+
+
+def test_compare_rejects_same_movie():
+    with pytest.raises(live.LiveError):
+        live.compare("tmdb:900001", "tmdb:900001", fake_predict)
+
+
+def test_bottom_line_wording():
+    wins = {"a": ["Acting", "Story"], "b": ["Visuals"]}
+    line = live.bottom_line("A", "B", 80, 60, "a", wins)
+    assert line == "A is better reviewed than B. A wins on acting and story; B wins on visuals."
+    assert live.bottom_line("A", "B", 70, 68, None, {"a": [], "b": []}).startswith("Reviewers feel about the same")
+    assert "not enough reviews of B" in live.bottom_line("A", "B", 70, None, None, {"a": [], "b": []})

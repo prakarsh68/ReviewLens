@@ -67,8 +67,8 @@ Put two free keys in `.env` and restart the server. The models do not need retra
 
 Wikipedia needs no key. Without keys, search falls back to Wikipedia and its critical-response section.
 Results are cached in SQLite for 6 hours (`REVIEWLENS_CACHE_HOURS`); **Fetch again** on the Sources tab refreshes them.
-To try the feature offline with a fictional sample film, start the API with
-`REVIEWLENS_LIVE_FIXTURES=tests/fixtures/live` and search for “northern”.
+To try the feature offline with two fictional sample films, start the API with
+`REVIEWLENS_LIVE_FIXTURES=tests/fixtures/live` and search for “northern” (or open the Northern Lights match-up on Compare).
 
 <details>
 <summary>Manual setup</summary>
@@ -85,12 +85,16 @@ python -m reviewlens serve             # http://localhost:8000
 
 ## What's inside
 
-The sidebar shows the three user-facing tools (Movie reviews, Check a review, Bulk analysis). The technical views
-(Text explorer, Similar reviews, Topics, Autocomplete, Word embeddings, Models, Methodology) sit in a collapsible **Lab** section.
+The sidebar has the five user-facing tools: Home, Movie reviews, Compare movies, Check a review and Bulk analysis.
+The technical views (Text explorer, Similar reviews, Topics, Autocomplete, Word embeddings, Models, Methodology) are
+not in the sidebar; open them from **How the models work** in the landing-page footer, or at `/app/models`,
+`/app/topics`, `/app/embeddings` and so on.
 
 | View | What you see | Course topic |
 |---|---|---|
 | **Movie reviews (live)** | Search any film, then: the ReviewLens score next to IMDb / RT / Metacritic / TMDB, a positive / mixed / negative split, aspect sentiment (acting, story, pacing, music…) with quotes, praised and criticised keywords, every review filterable by website and type, and per-source status | 1.2, 2.x, 3.3, 3.4 |
+| **Compare movies** | Two films side by side: verdict and audience score, IMDb / RT / Metacritic, the positive / mixed / negative split, an aspect-by-aspect head-to-head and a one-line bottom line. Ready-made match-ups on Home | 3.3, 3.4 |
+| **Home** | Movie search, this week's trending films (TMDB), popular match-ups and recently viewed movies | — |
 | **Check a review** | All five models' verdicts, word-level highlighting of what drove the verdict, the full preprocessing trace (tokens → lemmas → POS → integer encoding → padding), the topic mix and the closest reviews | 1.3, 2.1–2.7, 3.2–3.4, 4.1 |
 | **Bulk analysis** | Upload a CSV, scrape a URL (robots.txt respected) or paste reviews, and get a batch report: sentiment, themes, praised and criticised terms | 1.2 |
 | **Text explorer** | Word clouds, top and distinctive keywords, POS distribution, review lengths, stemming vs lemmatisation, bigrams | 2.1–2.4, 1.6 |
@@ -103,6 +107,7 @@ The sidebar shows the three user-facing tools (Movie reviews, Check a review, Bu
 
 | | |
 |---|---|
+| ![Home](docs/screenshots/home.png) | ![Compare (light theme)](docs/screenshots/compare.png) |
 | ![Aspect sentiment (light theme)](docs/screenshots/movie-aspects.png) | ![Analyze](docs/screenshots/analyze.png) |
 | ![Models](docs/screenshots/models.png) | ![Topics (light theme)](docs/screenshots/topics.png) |
 | ![Embeddings](docs/screenshots/embeddings.png) | |

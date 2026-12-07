@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import {
-  BarChart3, BookOpen, ChevronDown, Clapperboard, FileSearch, FlaskConical, Home, LayoutGrid, Layers, Menu, Network, ScanText, Sparkles, Type, UploadCloud, X,
+  Clapperboard, Home, LayoutGrid, Menu, Sparkles, Swords, UploadCloud, X,
 } from "lucide-react";
 import { get } from "./api";
 import { cx, LoadingBlock, Logo, ThemeToggle } from "./components/ui";
@@ -9,6 +9,7 @@ import { cx, LoadingBlock, Logo, ThemeToggle } from "./components/ui";
 const Landing = lazy(() => import("./pages/Landing"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Movies = lazy(() => import("./pages/Movies"));
+const Compare = lazy(() => import("./pages/Compare"));
 const Analyze = lazy(() => import("./pages/Analyze"));
 const DataStudio = lazy(() => import("./pages/DataStudio"));
 const Explorer = lazy(() => import("./pages/Explorer"));
@@ -22,17 +23,9 @@ const Methodology = lazy(() => import("./pages/Methodology"));
 const MAIN = [
   { to: "/app", label: "Home", icon: LayoutGrid },
   { to: "/app/movies", label: "Movie reviews", icon: Clapperboard, badge: "Live" },
+  { to: "/app/compare", label: "Compare movies", icon: Swords },
   { to: "/app/analyze", label: "Check a review", icon: Sparkles },
   { to: "/app/studio", label: "Bulk analysis", icon: UploadCloud },
-];
-const LAB = [
-  { to: "/app/explorer", label: "Text explorer", icon: ScanText },
-  { to: "/app/search", label: "Similar reviews", icon: FileSearch },
-  { to: "/app/topics", label: "Topics", icon: Layers },
-  { to: "/app/autocomplete", label: "Autocomplete", icon: Type },
-  { to: "/app/embeddings", label: "Word embeddings", icon: Network },
-  { to: "/app/models", label: "Models", icon: BarChart3 },
-  { to: "/app/methodology", label: "Methodology", icon: BookOpen },
 ];
 
 type Item = { to: string; label: string; icon: typeof Home; badge?: string };
@@ -55,9 +48,6 @@ function NavItem({ to, label, icon: Icon, badge, onNavigate, small }: Item & { o
 }
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const loc = useLocation();
-  const inLab = LAB.some((i) => loc.pathname.startsWith(i.to));
-  const [labOpen, setLabOpen] = useState(inLab);
   const [online, setOnline] = useState<boolean | null>(null);
   useEffect(() => {
     const load = () => get("/health").then(() => setOnline(true)).catch(() => setOnline(false));
@@ -73,15 +63,6 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
       <nav className="scrollbar-thin flex-1 overflow-y-auto px-3 pb-4 pt-2">
         <div className="space-y-1">{MAIN.map((i) => <NavItem key={i.to} {...i} onNavigate={onNavigate} />)}</div>
-        <div className="mt-8">
-          <button onClick={() => setLabOpen(!labOpen)} className="flex w-full items-center gap-2 px-3 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-subtle transition hover:text-ink">
-            <FlaskConical className="h-3.5 w-3.5" />Lab<span className="ml-1 normal-case tracking-normal text-subtle/80">· how it works</span>
-            <ChevronDown className={cx("ml-auto h-3.5 w-3.5 transition-transform duration-300", labOpen && "rotate-180")} />
-          </button>
-          <div className={cx("grid transition-all duration-300", labOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
-            <div className="space-y-0.5 overflow-hidden">{LAB.map((i) => <NavItem key={i.to} {...i} small onNavigate={onNavigate} />)}</div>
-          </div>
-        </div>
       </nav>
       <div className="flex items-center gap-2 border-t border-line px-4 py-4">
         <div className="flex min-w-0 flex-1 items-center gap-2 text-[12px] font-medium text-muted">
@@ -119,8 +100,10 @@ function AppShell() {
             <Routes>
               <Route index element={<Dashboard />} />
               <Route path="movies" element={<Movies />} />
+              <Route path="compare" element={<Compare />} />
               <Route path="analyze" element={<Analyze />} />
               <Route path="studio" element={<DataStudio />} />
+              {/* Technical pages for the course, reachable from the landing-page footer, not the sidebar. */}
               <Route path="explorer" element={<Explorer />} />
               <Route path="search" element={<Search />} />
               <Route path="topics" element={<Topics />} />

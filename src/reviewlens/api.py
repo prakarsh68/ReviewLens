@@ -520,6 +520,22 @@ def api_live_search(q: str, refresh: bool = False):
         raise HTTPException(502, str(exc)) from exc
 
 
+@app.get("/api/live/trending")
+def api_live_trending(refresh: bool = False):
+    try:
+        return live.trending(refresh)
+    except live.LiveError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+
+@app.get("/api/live/compare")
+def api_live_compare(a: str, b: str, refresh: bool = False):
+    try:
+        return live.compare(a, b, _predict, _topics, refresh)
+    except live.LiveError as exc:
+        raise HTTPException(400 if "different" in str(exc) else 404 if str(exc) == "not found" else 502, str(exc)) from exc
+
+
 @app.get("/api/live/movie")
 def api_live_movie(id: str, refresh: bool = False):
     try:

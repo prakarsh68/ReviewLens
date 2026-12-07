@@ -1,0 +1,74 @@
+{
+ "page": 1,
+ "total_pages": 1,
+ "results": [
+  {
+   "id": "sample20",
+   "author": "sample_viewer_11",
+   "author_details": {
+    "username": "sample_viewer_11",
+    "rating": 5
+   },
+   "content": "The visuals are even more stunning than the first film and the music is wonderful, but the story is a confused mess and the pacing drags badly in the middle hour.",
+   "created_at": "2026-02-10T10:00:00Z",
+   "url": "https://www.themoviedb.org/review/sample20"
+  },
+  {
+   "id": "sample21",
+   "author": "sample_viewer_12",
+   "author_details": {
+    "username": "sample_viewer_12",
+    "rating": 4
+   },
+   "content": "A boring and bloated sequel. The plot makes no sense, the characters are flat and the ending is rushed. Only the cinematography is worth seeing.",
+   "created_at": "2026-02-11T10:00:00Z",
+   "url": "https://www.themoviedb.org/review/sample21"
+  },
+  {
+   "id": "sample22",
+   "author": "sample_viewer_13",
+   "author_details": {
+    "username": "sample_viewer_13",
+    "rating": 7
+   },
+   "content": "I enjoyed it more than most. The acting is solid, the soundtrack is gorgeous and the visual effects are spectacular, even if the script is weaker than the original.",
+   "created_at": "2026-02-12T10:00:00Z",
+   "url": "https://www.themoviedb.org/review/sample22"
+  },
+  {
+   "id": "sample23",
+   "author": "sample_viewer_14",
+   "author_details": {
+    "username": "sample_viewer_14",
+    "rating": 3
+   },
+   "content": "Painfully slow and far too long. The story is predictable and the dialogue is terrible. A disappointing waste of a great cast.",
+   "created_at": "2026-02-13T10:00:00Z",
+   "url": "https://www.themoviedb.org/review/sample23"
+  },
+  {
+   "id": "sample24",
+   "author": "sample_viewer_15",
+   "author_details": {
+    "username": "sample_viewer_15",
+    "rating": 6
+   },
+   "content": "Beautiful to look at and the music is haunting. The acting is fine but the characters are thin and the ending felt unearned.",
+   "created_at": "2026-02-14T10:00:00Z",
+   "url": "https://www.themoviedb.org/review/sample24"
+  },
+  {
+   "id": "sample25",
+   "author": "sample_viewer_16",
+   "author_details": {
+    "username": "sample_viewer_16",
+    "rating": null
+   },
+   "content": "The direction is clumsy and the pacing is awful. The plot keeps adding mysteries it never solves. The visuals are the only highlight.",
+   "created_at": "2026-02-15T10:00:00Z",
+   "url": "https://www.themoviedb.org/review/sample25"
+  }
+ ],
+ "id": 900002,
+ "total_results": 6
+}
