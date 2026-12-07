@@ -1,0 +1,21 @@
+{
+ "page": 1,
+ "results": [
+  {
+   "id": 900002,
+   "title": "Northern Lights II (sample)",
+   "original_title": "Northern Lights II",
+   "release_date": "2026-06-02",
+   "overview": "SAMPLE DATA. The sequel nobody asked for.",
+   "poster_path": null,
+   "backdrop_path": null,
+   "vote_average": 5.1,
+   "vote_count": 240,
+   "genre_ids": [
+    18,
+    878,
+    9648
+   ]
+  }
+ ]
+}

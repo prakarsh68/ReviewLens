@@ -376,6 +376,28 @@ def api_live_compare(a: str, b: str, refresh: bool = False):
         raise HTTPException(400 if "different" in str(exc) else 404 if str(exc) == "not found" else 502, str(exc)) from exc
 
 
+@app.get("/api/live/similar")
+def api_live_similar(id: str, refresh: bool = False):
+    try:
+        return live.similar(id, refresh)
+    except live.LiveError as exc:
+        raise HTTPException(404 if str(exc) == "not found" else 502, str(exc)) from exc
+
+
+@app.get("/api/live/discover")
+def api_live_discover(mood: str | None = None, genre: int | None = None, refresh: bool = False):
+    try:
+        return live.discover(mood, genre, refresh)
+    except live.LiveError as exc:
+        raise HTTPException(400 if "mood" in str(exc) else 502, str(exc)) from exc
+
+
+@app.get("/api/live/moods")
+def api_live_moods():
+    return {"moods": [{"id": k, "label": v[0]} for k, v in live.MOODS.items()],
+            "genres": [{"id": k, "label": v} for k, v in sorted(live.GENRES.items(), key=lambda x: x[1])]}
+
+
 @app.get("/api/live/movie")
 def api_live_movie(id: str, refresh: bool = False):
     try:

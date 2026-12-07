@@ -1,0 +1,37 @@
+{
+ "page": 1,
+ "results": [
+  {
+   "id": 900001,
+   "title": "Northern Lights (sample)",
+   "original_title": "Northern Lights",
+   "release_date": "2024-03-15",
+   "overview": "SAMPLE DATA for offline demos and tests. A lighthouse keeper on a remote island finds an old radio that picks up voices from the future.",
+   "poster_path": null,
+   "backdrop_path": null,
+   "vote_average": 7.4,
+   "vote_count": 1830,
+   "genre_ids": [
+    18,
+    878,
+    9648
+   ]
+  },
+  {
+   "id": 900002,
+   "title": "Northern Lights II (sample)",
+   "original_title": "Northern Lights II",
+   "release_date": "2026-06-02",
+   "overview": "SAMPLE DATA. The sequel nobody asked for.",
+   "poster_path": null,
+   "backdrop_path": null,
+   "vote_average": 5.1,
+   "vote_count": 240,
+   "genre_ids": [
+    18,
+    878,
+    9648
+   ]
+  }
+ ]
+}

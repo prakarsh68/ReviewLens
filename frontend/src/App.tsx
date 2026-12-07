@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   Clapperboard, Film, Home, Menu, MessageSquareQuote, Projector, Tickets, X,
 } from "lucide-react";
 import { get } from "./api";
 import { Brand, cx, LoadingBlock, ThemeToggle } from "./components/ui";
 import { CinemaArt } from "./components/CinemaArt";
-import { Avatar, PROFILE } from "./components/Profile";
+import { Avatar, ProfileName } from "./components/Profile";
 import { RouteTransition, ScrollTop } from "./components/Transitions";
 
 const Landing = lazy(() => import("./pages/Landing"));
@@ -16,6 +16,7 @@ const Compare = lazy(() => import("./pages/Compare"));
 const Analyze = lazy(() => import("./pages/Analyze"));
 const DataStudio = lazy(() => import("./pages/DataStudio"));
 const Profile = lazy(() => import("./pages/Profile"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 const MAIN = [
   { to: "/app", label: "Home", icon: Projector },
@@ -72,7 +73,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <NavLink to="/app/profile" onClick={onNavigate} className={({ isActive }) => cx("flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1.5 transition hover:bg-raise", isActive && "bg-raise")}>
           <Avatar size={34} />
           <span className="min-w-0">
-            <span className="block truncate text-[13px] font-semibold text-ink">{PROFILE.name}</span>
+            <ProfileName className="block truncate text-[13px] font-semibold text-ink" />
             <span className="flex items-center gap-1.5 text-[11.5px] text-subtle">
               <span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-[#22c55e]" : online === false ? "bg-neg" : "bg-subtle")} />
               {online ? "Online" : online === false ? "Server offline" : "Connecting…"}
@@ -113,7 +114,7 @@ function AppShell() {
               <Route path="analyze" element={<Analyze />} />
               <Route path="profile" element={<Profile />} />
               <Route path="studio" element={<DataStudio />} />
-              <Route path="*" element={<Navigate to="/app" replace />} />
+              <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
         </div>
@@ -130,7 +131,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/app/*" element={<AppShell />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound standalone />} />
       </Routes>
     </Suspense>
   );

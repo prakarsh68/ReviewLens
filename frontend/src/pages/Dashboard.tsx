@@ -1,9 +1,14 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Clapperboard, Flame, History, Search as SearchIcon, Star, Swords, X } from "lucide-react";
+import {
+  Brain, Compass, Flame, Ghost, HeartHandshake, History, Landmark, Mountain, Search as SearchIcon, Smile, Sparkles, Star, Swords, X, Zap,
+} from "lucide-react";
 import { get, num } from "../api";
 import { useApi } from "../useApi";
-import { Button, Reveal, Skeleton, Spinner } from "../components/ui";
+import { Button, Reveal, Spinner, cx } from "../components/ui";
+import { PosterCard, Row, RowSkeleton, SectionHead } from "../components/PosterRow";
+import { SimilarFilms } from "../components/Insights";
+import { recordMood } from "../profile";
 import { clearRecent, readRecent, type Recent } from "../recent";
 import { MATCHUPS, SAMPLE_MATCHUP, matchupUrl } from "../matchups";
 
@@ -16,48 +21,18 @@ const CLASSICS = [
   { title: "Get Out", year: "2017" }, { title: "Everything Everywhere All at Once", year: "2022" },
 ];
 
+const MOODS = [
+  { id: "feel-good", label: "Feel-good", text: "Comedies and warm family films", icon: Smile },
+  { id: "mind-bending", label: "Mind-bending", text: "Sci-fi and mysteries", icon: Brain },
+  { id: "edge-of-your-seat", label: "Edge of your seat", text: "Thrillers, action and crime", icon: Zap },
+  { id: "heartfelt", label: "Heartfelt", text: "Romance and drama", icon: HeartHandshake },
+  { id: "spooky", label: "Spooky", text: "Horror for brave nights", icon: Ghost },
+  { id: "epic", label: "Epic adventures", text: "Adventure and fantasy", icon: Mountain },
+  { id: "animated", label: "Animated", text: "For every age", icon: Sparkles },
+  { id: "true-stories", label: "True stories", text: "History and documentaries", icon: Landmark },
+];
+
 type Trend = { id: string; title: string; year: string; poster: string | null; rating: number | null; votes: number | null };
-
-function SectionHead({ icon: Icon, title, right }: { icon: typeof Flame; title: string; right?: React.ReactNode }) {
-  return (
-    <div className="mb-5 flex items-center justify-between gap-4">
-      <h2 className="flex items-center gap-2.5 font-display text-[20px] font-semibold tracking-[-0.02em] text-ink">
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent-soft text-accent-text"><Icon className="h-4 w-4" /></span>{title}
-      </h2>
-      {right}
-    </div>
-  );
-}
-
-function PosterCard({ title, sub, poster, onClick, badge }: { title: string; sub: string; poster: string | null; onClick: () => void; badge?: React.ReactNode }) {
-  return (
-    <button onClick={onClick} className="group w-[150px] shrink-0 snap-start text-left sm:w-[168px]">
-      <div className="relative overflow-hidden rounded-xl border border-line transition duration-300 group-hover:-translate-y-1 group-hover:border-accent group-hover:shadow-[0_0_0_4px_var(--accent-soft)]">
-        {poster ? <img src={poster} alt="" loading="lazy" className="aspect-[2/3] w-full object-cover" />
-          : <div className="grid aspect-[2/3] w-full place-items-center bg-raise-2 px-3 text-center text-subtle"><Clapperboard className="h-6 w-6" /></div>}
-        {badge}
-      </div>
-      <div className="mt-2.5 line-clamp-2 text-[13.5px] font-medium leading-snug text-ink">{title}</div>
-      <div className="mt-0.5 text-[12px] text-subtle">{sub}</div>
-    </button>
-  );
-}
-
-function Row({ children }: { children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const scroll = (dir: number) => ref.current?.scrollBy({ left: dir * 540, behavior: "smooth" });
-  return (
-    <div className="group/row relative">
-      <div ref={ref} className="scrollbar-thin -mx-1 flex snap-x items-start gap-4 overflow-x-auto px-1 pb-3">{children}</div>
-      {[-1, 1].map((d) => (
-        <button key={d} onClick={() => scroll(d)} aria-label={d < 0 ? "Scroll left" : "Scroll right"}
-          className={`absolute top-[38%] hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-line bg-card/95 text-ink opacity-0 shadow-[var(--shadow)] backdrop-blur transition group-hover/row:opacity-100 md:grid ${d < 0 ? "-left-4" : "-right-4"}`}>
-          {d < 0 ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 export default function Dashboard() {
   const nav = useNavigate();
@@ -66,6 +41,12 @@ export default function Dashboard() {
   const [busy, setBusy] = useState<string | null>(null);
   const trending = useApi("trending", () => get("/live/trending"));
   const status = useApi("live-status", () => get("/live/status"));
+  const [pick, setPick] = useState<{ mood?: string; genre?: number }>({ mood: MOODS[0].id });
+  const genres = useApi("moods", () => get("/live/moods"));
+  const browseKey = pick.mood ? `mood=${pick.mood}` : `genre=${pick.genre}`;
+  const browse = useApi(status.data?.tmdb ? `discover:${browseKey}` : null, () => get(`/live/discover?${browseKey}`));
+  const chooseMood = (id: string) => { setPick({ mood: id }); recordMood(id); };
+  const lastTmdb = recent.find((r) => r.id.startsWith("tmdb:"));
   const search = (t: string) => t.trim() && nav(`/app/movies?q=${encodeURIComponent(t.trim())}`);
   const open = (id: string) => nav(`/app/movies?id=${encodeURIComponent(id)}`);
   const openMatchup = async (m: [string, string]) => { setBusy(m.join()); try { nav(await matchupUrl(m)); } finally { setBusy(null); } };
@@ -105,7 +86,7 @@ export default function Dashboard() {
         <SectionHead icon={Flame} title={trend.length ? "Trending this week" : "All-time favourites"}
           right={trend.length ? <span className="text-[12px] text-subtle">From TMDB</span> : null} />
         {trending.loading && !trending.data ? (
-          <div className="flex gap-4 overflow-hidden">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-[2/3] w-[168px] shrink-0" />)}</div>
+          <RowSkeleton />
         ) : trend.length ? (
           <Row>
             {trend.map((m, i) => (
@@ -128,6 +109,55 @@ export default function Dashboard() {
           </div>
         )}
       </Reveal>
+
+      {/* because you watched */}
+      {lastTmdb && <SimilarFilms key={lastTmdb.id} id={lastTmdb.id} title={lastTmdb.title} />}
+
+      {/* browse by mood */}
+      {status.data?.tmdb && (
+        <Reveal className="mt-14">
+          <SectionHead icon={Compass} title="What are you in the mood for?" sub="Popular, well-reviewed films for every kind of night." />
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {MOODS.map((m) => {
+              const on = pick.mood === m.id;
+              return (
+                <button key={m.id} onClick={() => chooseMood(m.id)} aria-pressed={on}
+                  className={cx("group flex items-center gap-3 rounded-2xl border p-3.5 text-left transition hover:-translate-y-0.5",
+                    on ? "border-accent bg-accent text-accent-ink shadow-[0_8px_24px_-12px_var(--accent)]" : "border-line bg-card hover:border-accent/60")}>
+                  <span className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-xl transition", on ? "bg-black/10" : "bg-accent-soft text-accent-text")}><m.icon className="h-5 w-5" /></span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[14px] font-semibold">{m.label}</span>
+                    <span className={cx("block truncate text-[12px]", on ? "text-black/65" : "text-subtle")}>{m.text}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {genres.data?.genres && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-[12.5px] text-subtle">Or a genre</span>
+              {(genres.data.genres as { id: number; label: string }[]).map((g) => (
+                <button key={g.id} onClick={() => setPick({ genre: g.id })}
+                  className={cx("rounded-full border px-3 py-1 text-[12.5px] transition", pick.genre === g.id ? "border-accent bg-accent-soft font-semibold text-accent-text" : "border-line bg-card text-muted hover:border-accent hover:text-ink")}>
+                  {g.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="mt-6">
+            {browse.loading && !browse.data ? <RowSkeleton /> : browse.data?.results?.length ? (
+              <Row>
+                {(browse.data.results as Trend[]).map((m) => (
+                  <PosterCard key={m.id} title={m.title} poster={m.poster} onClick={() => open(m.id)}
+                    sub={`${m.year || "—"}${m.votes ? ` · ${num(m.votes)} votes` : ""}`}
+                    badge={m.rating != null ? <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[11.5px] font-semibold text-white backdrop-blur"><Star className="h-3 w-3 fill-[#fcd535] text-[#fcd535]" />{m.rating.toFixed(1)}</span> : null} />
+                ))}
+              </Row>
+            ) : browse.error ? <p className="text-[13.5px] text-muted">Could not load these films right now.</p>
+              : <p className="text-[13.5px] text-muted">Nothing to show for this one yet.</p>}
+          </div>
+        </Reveal>
+      )}
 
       {/* match-ups */}
       <Reveal className="mt-14">

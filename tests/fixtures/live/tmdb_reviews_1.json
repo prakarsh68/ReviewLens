@@ -89,6 +89,17 @@
    "content": "The performances are strong and the cinematography is gorgeous, but I found the script confusing and the pacing uneven. The music is the real star here.",
    "created_at": "2025-02-14T10:00:00.000Z",
    "url": "https://example.org/sample-review/7"
+  },
+  {
+   "id": "rev8",
+   "author": "sample_viewer_9",
+   "author_details": {
+    "username": "sample_viewer_9",
+    "rating": 8
+   },
+   "content": "Spoilers ahead. A haunting, beautiful film. It turns out that the lighthouse keeper was dead all along, and the final scene on the ice is the most powerful ending I have seen this year. Superb acting throughout.",
+   "created_at": "2025-03-02T10:00:00.000Z",
+   "url": "https://example.org/sample-review/8"
   }
  ]
 }

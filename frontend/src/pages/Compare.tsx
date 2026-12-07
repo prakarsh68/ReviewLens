@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Clapperboard, Crown, RefreshCw, Swords, X } from "lucide-react";
 import { get } from "../api";
@@ -6,6 +6,7 @@ import { useApi } from "../useApi";
 import MoviePicker from "../components/MoviePicker";
 import { Badge, Button, Card, CardTitle, ErrorNote, PageHeader, Skeleton, Spinner, cx } from "../components/ui";
 import { MATCHUPS, SAMPLE_MATCHUP, matchupUrl } from "../matchups";
+import { recordComparison } from "../profile";
 
 type Side = "a" | "b";
 type Report = { id: string; movie: { title: string; year: string; poster: string | null; genres?: string[] }; analysis: { n: number; score: number; verdict?: string; summary?: string; split: Record<string, number> } };
@@ -112,6 +113,11 @@ export default function Compare() {
   };
 
   const d = cmp.data;
+  useEffect(() => {
+    if (!d || !a || !b) return;
+    const key = `rl-cmp:${[a, b].sort().join("|")}`;  // count each pair once per session
+    if (!sessionStorage.getItem(key)) { sessionStorage.setItem(key, "1"); recordComparison(); }
+  }, [d, a, b]);
   const ra: Report | undefined = d?.a, rb: Report | undefined = d?.b;
   const matchups = status.data?.demo ? [SAMPLE_MATCHUP] : MATCHUPS;
 
@@ -142,7 +148,14 @@ export default function Compare() {
       )}
 
       {a && b && cmp.error && <div className="mt-8"><ErrorNote message={cmp.error} /></div>}
-      {a && b && !d && cmp.loading && <div className="mt-8 flex items-center gap-3 text-[13.5px] text-muted"><Spinner />Gathering reviews for both movies…</div>}
+      {a && b && !d && cmp.loading && (
+        <div className="mt-8 space-y-6">
+          <Skeleton className="h-28 w-full" />
+          <div className="grid gap-6 lg:grid-cols-2"><Skeleton className="h-52" /><Skeleton className="h-52" /></div>
+          <Skeleton className="h-64 w-full" />
+          <p className="text-center text-[13px] text-subtle">Gathering reviews for both movies…</p>
+        </div>
+      )}
 
       {d && ra && rb && (
         <div className="fade-up mt-8 space-y-6">
@@ -154,7 +167,7 @@ export default function Compare() {
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>
               <CardTitle title="Critic scores" subtitle="From IMDb, Rotten Tomatoes and Metacritic" />
-              {d.critics.length === 0 ? <p className="text-[13.5px] text-muted">No critic scores available (add an OMDb key in .env).</p> : (
+              {d.critics.length === 0 ? <p className="text-[13.5px] text-muted">No critic scores available for these films yet.</p> : (
                 <div className="divide-y divide-line">
                   <div className="grid grid-cols-[1fr_1fr_1fr] gap-4 pb-2 text-[12px] text-subtle"><span /><span className="min-w-0 truncate text-right" title={ra.movie.title}>{ra.movie.title}</span><span className="min-w-0 truncate text-right" title={rb.movie.title}>{rb.movie.title}</span></div>
                   {(d.critics as CriticRow[]).map((c) => (

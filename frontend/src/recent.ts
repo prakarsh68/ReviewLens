@@ -1,5 +1,5 @@
 // Recently viewed movies, kept in localStorage.
-export type Recent = { id: string; title: string; year: string; poster: string | null; verdict?: string };
+export type Recent = { id: string; title: string; year: string; poster: string | null; verdict?: string; genres?: string[] };
 
 const KEY = "rl-recent";
 

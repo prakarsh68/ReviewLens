@@ -118,7 +118,7 @@ export function Segmented<T extends string>({ value, onChange, options, size = "
   value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; size?: "sm" | "md";
 }) {
   return (
-    <div className="inline-flex rounded-xl border border-line bg-raise p-1">
+    <div className="scrollbar-thin inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-raise p-1">
       {options.map((o) => (
         <button key={o.value} onClick={() => onChange(o.value)} className={cx(
           "whitespace-nowrap rounded-lg font-medium transition-all duration-200",
@@ -292,8 +292,8 @@ export function Kbd({ children }: { children: ReactNode }) {
 }
 
 /* ------------------------------------------------------------------- states */
-export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx("skeleton", className)} />;
+export function Skeleton({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return <div className={cx("skeleton", className)} style={style} />;
 }
 
 export function LoadingBlock({ rows = 3 }: { rows?: number }) {

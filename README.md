@@ -4,8 +4,9 @@
 Give ReviewLens a pile of customer reviews from a dataset, a CSV or a scraped page. It cleans them, reports
 sentiment from five models, finds themes and similar reviews, and suggests the next word as you type.
 **Search any movie** and ReviewLens pulls its reviews live from TMDB, IMDb / Rotten Tomatoes / Metacritic (via OMDb)
-and Wikipedia, then shows the overall verdict, each source's take and what people praise or criticise.
-It all runs in a clean dark/light web app with a yellow-and-black theme.
+and Wikipedia, then shows the overall verdict, a score for each aspect (acting, story, music, visuals…), where critics
+and audiences disagree, and a spoiler-free summary. Save films to a watchlist, earn badges on your profile and
+browse by mood. It all runs in a clean dark/light web app with a yellow-and-black theme.
 
 ![Landing page](docs/screenshots/landing.png)
 
@@ -85,23 +86,25 @@ python -m reviewlens serve             # http://localhost:8000
 
 ## What's inside
 
-The app has five pages, all in a cinema-themed sidebar: Home, Movie reviews, Compare movies, Check a review and
-Bulk analysis. The trigram language model, Word2Vec embeddings and the full model comparison are still trained by
+The app has five pages in a cinema-themed sidebar (Home, Movie reviews, Compare movies, Check a review and
+Bulk analysis), plus your profile and a 404 page. The trigram language model, Word2Vec embeddings and the full model comparison are still trained by
 the pipeline (`python -m reviewlens train`) and their results are in the tables above, but they have no page in the
 app: users see answers, not model internals.
 
 | View | What you see | Course topic |
 |---|---|---|
-| **Movie reviews (live)** | Search any film, then: the ReviewLens score next to IMDb / RT / Metacritic / TMDB, a positive / mixed / negative split, aspect sentiment (acting, story, pacing, music…) with quotes, praised and criticised keywords, every review filterable by website and type, and per-source status | 1.2, 2.x, 3.3, 3.4 |
+| **Movie reviews (live)** | Search any film, then: the ReviewLens score next to IMDb / RT / Metacritic / TMDB, a positive / mixed / negative split, **a 0–100 score per aspect** (acting, story, music, visuals, pacing…) with quotes, **critics vs audience** on one scale with the aspects they split on, a **spoiler shield** that blurs reviews giving away the plot and keeps them out of the summary, praised and criticised keywords, every review filterable by website and type, favourite / watchlist buttons and **“If you liked this”** recommendations | 1.2, 2.x, 3.3, 3.4 |
 | **Compare movies** | Two films side by side: verdict and audience score, IMDb / RT / Metacritic, the positive / mixed / negative split, an aspect-by-aspect head-to-head and a one-line bottom line. Ready-made match-ups on Home | 3.3, 3.4 |
-| **Home** | Movie search, this week's trending films (TMDB), popular match-ups and recently viewed movies | — |
+| **Home** | Movie search, this week's trending films (TMDB), **“If you liked…”** based on your last film, **browse by mood or genre** (feel-good, mind-bending, spooky…), popular match-ups and recently viewed movies | — |
+| **Your profile** | Editable name, username, bio and photo; watchlist, favourites and recently viewed; favourite genres from the films you open; seven badges with progress. Stored in the browser only, no account needed | — |
 | **Check a review** | All five models' verdicts, word-level highlighting of what drove the verdict, the full preprocessing trace (tokens → lemmas → POS → integer encoding → padding), the topic mix and the closest reviews | 1.3, 2.1–2.7, 3.2–3.4, 4.1 |
 | **Bulk analysis** | Upload a CSV, scrape a URL (robots.txt respected) or paste reviews, and get a batch report: sentiment, themes, praised and criticised terms | 1.2 |
 
 | | |
 |---|---|
-| ![Home](docs/screenshots/home.png) | ![Compare (light theme)](docs/screenshots/compare.png) |
-| ![Aspect sentiment (light theme)](docs/screenshots/movie-aspects.png) | ![Analyze](docs/screenshots/analyze.png) |
+| ![Home: if you liked, browse by mood](docs/screenshots/home.png) | ![Your profile](docs/screenshots/profile.png) |
+| ![Opinion by aspect (light theme)](docs/screenshots/movie-aspects.png) | ![Critics vs audience (light theme)](docs/screenshots/critics-vs-audience.png) |
+| ![Compare (light theme)](docs/screenshots/compare.png) | ![Analyze](docs/screenshots/analyze.png) |
 | ![Landing page: feature tile and quote wall](docs/screenshots/landing-features.png) | |
 
 ## Architecture
@@ -125,7 +128,7 @@ app: users see answers, not model internals.
 ReviewLens/
 ├── src/reviewlens/      collect · clean · preprocess · features · classify · topics · ngram
 │                        embeddings · deep · evaluate · pipeline · api · __main__ (CLI)
-├── frontend/src/        App.tsx · pages/ (10 views) · components/ (UI kit, word cloud, highlighter)
+├── frontend/src/        App.tsx · pages/ (8 views) · components/ (UI kit, insights, poster rows) · profile.ts
 ├── tests/               pytest: regexes, negation handling, the slides' TF-IDF numbers, n-grams, scraper
 ├── data/                raw/ and processed/ (SQLite corpus), git-ignored
 ├── models/              trained artifacts, git-ignored
@@ -153,6 +156,11 @@ The plan was followed phase by phase, with these changes:
 7. **Distinctive words** use log-odds with an informative Dirichlet prior (Monroe et al.), so rare names do not
    crowd out real signals.
 8. **Batch analysis of your own data**, including agreement with the CSV's own labels when it has them.
+9. **Reports that go beyond one score.** Aspect sentiment is split by who wrote the sentence (critics vs users), so
+   the report can show where the two disagree. A spoiler detector (explicit warnings plus plot-reveal patterns such
+   as “turns out”, “is revealed”, “dies”) keeps reveals out of quotes and summaries.
+10. **Discovery.** “If you liked X” uses TMDB recommendations, explained by the aspects reviewers praised in X and
+    re-ranked by shared praise when those films have been analysed too. Moods map to sets of TMDB genres.
 
 ## Testing
 

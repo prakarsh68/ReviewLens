@@ -62,13 +62,13 @@ def test_full_report_combines_sources():
     rep = live.report("tmdb:900001", fake_predict)
     assert rep["cached"] is False
     a = rep["analysis"]
-    assert a["n"] == 11  # 8 TMDB user reviews + 3 Wikipedia critic paragraphs
+    assert a["n"] == 12  # 9 TMDB user reviews + 3 Wikipedia critic paragraphs
     assert {s["source"] for s in a["sources"]} == {"TMDB", "Wikipedia"}
     assert rep["source_status"]["OMDb"]["ok"] and rep["movie"]["omdb"]["scores"]
     assert sum(a["split"].values()) == a["n"]
     aspects = {x["aspect"] for x in a["aspects"]}
     assert {"Acting", "Visuals", "Pacing", "Music & sound"} <= aspects
-    assert a["n_rated"] == 7  # one TMDB review has no rating
+    assert a["n_rated"] == 8  # one TMDB review has no rating
     # second call is served from the SQLite cache
     assert live.report("tmdb:900001", fake_predict)["cached"] is True
 
@@ -77,7 +77,7 @@ def test_missing_source_is_reported_not_fatal(monkeypatch):
     monkeypatch.setattr(config, "OMDB_API_KEY", "")
     rep = live.report("tmdb:900001", fake_predict, refresh=True)
     assert rep["source_status"]["OMDb"]["ok"] is False
-    assert rep["analysis"]["n"] == 11
+    assert rep["analysis"]["n"] == 12
 
 
 def test_score_normalisation_edge_cases():
@@ -124,3 +124,55 @@ def test_bottom_line_wording():
     assert line == "A is better reviewed than B. A wins on acting and story; B wins on visuals."
     assert live.bottom_line("A", "B", 70, 68, None, {"a": [], "b": []}).startswith("Reviewers feel about the same")
     assert "not enough reviews of B" in live.bottom_line("A", "B", 70, None, None, {"a": [], "b": []})
+
+
+def test_spoiler_detection():
+    assert live.is_spoiler("Spoilers ahead. It was great.")
+    assert live.is_spoiler("It turns out that the keeper was dead all along.")
+    assert not live.is_spoiler("A spoiler-free review: the acting is great.")
+    assert not live.is_spoiler("I will not spoil the twist, but go and see it.")
+    assert not live.is_spoiler("The ending is moving and the score is lovely.")
+
+
+def test_report_flags_spoilers_and_keeps_them_out_of_quotes():
+    a = live.report("tmdb:900001", fake_predict)["analysis"]
+    flagged = [r for r in a["reviews"] if r["spoiler"]]
+    assert a["spoilers"] == len(flagged) == 1
+    quotes = " ".join((x["praise"] or "") + (x["criticism"] or "") for x in a["aspects"])
+    assert "dead all along" not in quotes
+
+
+def test_critics_vs_audience():
+    cva = live.report("tmdb:900001", fake_predict)["critics_vs_audience"]
+    labels = [x["label"] for x in cva["critics"]] + [x["label"] for x in cva["audience"]]
+    assert {"Rotten Tomatoes", "Metacritic", "Critics' reviews", "IMDb users", "User reviews"} <= set(labels)
+    assert cva["gap"] == cva["critics_avg"] - cva["audience_avg"]
+    assert all(0 <= x["value"] <= 100 for x in cva["critics"] + cva["audience"])
+    assert cva["headline"].endswith(".")
+
+
+def test_disagreement_wording():
+    assert live.disagreement(3, []).startswith("Critics and audiences broadly agree")
+    assert live.disagreement(-15, []) == "Audiences like it more than critics do (15 points higher)."
+    line = live.disagreement(12, [{"aspect": "Pacing", "critics": 80, "audience": 40}])
+    assert line.endswith("The biggest split is the pacing, which critics rate higher.")
+
+
+def test_similar_films_are_explained_by_praised_aspects():
+    live.report("tmdb:900001", fake_predict)
+    live.report("tmdb:900002", fake_predict)
+    r = live.similar("tmdb:900001")
+    assert [m["id"] for m in r["results"]] == ["tmdb:900002"]
+    assert r["praised"]  # what reviewers liked about the first film
+    assert set(r["results"][0]["shared"]) <= set(r["praised"])
+    assert live.similar("wiki:Some film") == {"results": [], "praised": []}
+
+
+def test_discover_by_mood_and_genre():
+    r = live.discover(mood="mind-bending")
+    assert r["label"] == "Mind-bending" and len(r["results"]) == 2
+    assert live.discover(genre=878)["label"] == "Science Fiction"
+    with pytest.raises(live.LiveError):
+        live.discover(mood="nope")
+    with pytest.raises(live.LiveError):
+        live.discover()

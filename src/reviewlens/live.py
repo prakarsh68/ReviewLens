@@ -72,6 +72,10 @@ class FixtureSession:
                 return "tmdb_trending.json"
             if "/search/" in url:
                 return "tmdb_search.json"
+            if "/discover/" in url:
+                return "tmdb_discover.json"
+            if url.endswith("/recommendations"):
+                return "tmdb_recommendations.json"
             if url.endswith("/reviews"):
                 return f"tmdb_reviews_{params.get('page', 1)}.json"
             return "tmdb_details.json"
@@ -239,6 +243,31 @@ def tmdb_trending() -> list[dict]:
     } for m in data.get("results", [])[:18]]
 
 
+def _card(m: dict) -> dict:
+    return {
+        "id": f"tmdb:{m['id']}",
+        "title": m.get("title") or m.get("original_title"),
+        "year": _year(m.get("release_date")),
+        "overview": m.get("overview", ""),
+        "poster": _img(m.get("poster_path"), "w342"),
+        "rating": m.get("vote_average"),
+        "votes": m.get("vote_count"),
+        "genre_ids": m.get("genre_ids", []),
+    }
+
+
+def tmdb_recommendations(tmdb_id: str) -> list[dict]:
+    data = _tmdb(f"/movie/{tmdb_id}/recommendations", page=1)
+    return [_card(m) for m in data.get("results", [])][:16]
+
+
+def tmdb_discover(genres: str) -> list[dict]:
+    """Popular, well-rated films in any of the given TMDB genres ('35|10751' means comedy OR family)."""
+    data = _tmdb("/discover/movie", with_genres=genres, sort_by="popularity.desc", include_adult="false",
+                 **{"vote_count.gte": 600, "vote_average.gte": 6.3}, page=1)
+    return [_card(m) for m in data.get("results", [])][:18]
+
+
 def tmdb_details(tmdb_id: str) -> dict:
     m = _tmdb(f"/movie/{tmdb_id}", append_to_response="credits")
     crew = (m.get("credits") or {}).get("crew", [])
@@ -387,6 +416,29 @@ def wiki_critics(page: str) -> tuple[list[Review], str | None]:
     return reviews, url
 
 
+# ------------------------------------------------------------------------- spoilers
+_SPOILER_SAFE = re.compile(r"spoiler[- ]?free|\b(no|without|zero|avoid(ing)?|won'?t|will not|not|never)\W+(\w+\W+){0,2}spoil",
+                           re.I)
+_SPOILER_FLAG = re.compile(r"\bspoil(er|ers|ing)?\b", re.I)
+_REVEAL = re.compile(
+    r"\b(turns? out (that|to be)|the (big |final )?twist (is|was)|it(?:'s| is) revealed|is revealed (to|that|as)|"
+    r"reveals? (that|himself|herself|themselves)|was (dead|dreaming|a ghost) all along|"
+    r"(he|she|they|who|everyone) (dies|die|died)|gets? killed|(is|was) killed (off|by)|kills? (him|her|them|off)|"
+    r"(is|was) (really|secretly|actually) (the|his|her|their|a)|in the (final|last) scene|the ending (is|reveals|shows) that)\b",
+    re.I,
+)
+
+
+def is_spoiler_sentence(sentence: str) -> bool:
+    return bool(_REVEAL.search(sentence))
+
+
+def is_spoiler(text: str) -> bool:
+    """A review is flagged when it warns about spoilers itself, or gives away a plot reveal."""
+    flagged = bool(_SPOILER_FLAG.search(text)) and not _SPOILER_SAFE.search(text)
+    return flagged or bool(_REVEAL.search(text))
+
+
 # ------------------------------------------------------------------------- analysis
 ASPECTS: dict[str, list[str]] = {
     "Acting": ["acting", "actor", "actress", "performance", "cast", "portrayal", "perform", "role"],
@@ -421,6 +473,7 @@ def analyse(reviews: list[Review], predict: PredictFn, topics: TopicFn | None = 
     topic_names = topics(tokens) if topics else [None] * len(reviews)
 
     # sentence level: aspects + mixed detection
+    spoilers = [is_spoiler(r.text) for r in reviews]
     sent_rows = []  # (review_idx, sentence, aspects)
     for i, c in enumerate(cleans):
         for s in preprocess.sentences(c):
@@ -433,8 +486,11 @@ def analyse(reviews: list[Review], predict: PredictFn, topics: TopicFn | None = 
 
     per_review_sents: dict[int, list[float]] = {}
     aspect_hits: dict[str, list[tuple[float, str, int]]] = {a: [] for a in ASPECTS}
+    safe: set[str] = set()  # sentences that can be quoted without spoiling anything
     for (i, s, asp), p in zip(sent_rows, sent_probs, strict=True):
         per_review_sents.setdefault(i, []).append(p)
+        if not spoilers[i] and not is_spoiler_sentence(s):
+            safe.add(s)
         for a in asp:
             aspect_hits[a].append((p, s, i))
 
@@ -453,7 +509,7 @@ def analyse(reviews: list[Review], predict: PredictFn, topics: TopicFn | None = 
         rows.append({
             **{k: v for k, v in asdict(r).items() if k != "extra"},
             "text": cleans[i], "positive": float(p), "type": kind, "topic": topic_names[i],
-            "words": len(cleans[i].split()), "rating_agrees": agrees,
+            "words": len(cleans[i].split()), "rating_agrees": agrees, "spoiler": spoilers[i],
         })
 
     split = Counter(r["type"] for r in rows)
@@ -477,12 +533,16 @@ def analyse(reviews: list[Review], predict: PredictFn, topics: TopicFn | None = 
             continue
         pos = [h for h in hits if h[0] >= 0.6]
         neg = [h for h in hits if h[0] <= 0.4]
-        best = max(hits, key=lambda h: h[0])
-        worst = min(hits, key=lambda h: h[0])
+        quotable = [h for h in hits if h[1] in safe] or hits
+        best = max(quotable, key=lambda h: h[0])
+        worst = min(quotable, key=lambda h: h[0])
+        by_kind = {k: [h[0] for h in hits if reviews[h[2]].kind == k] for k in ("critic", "user")}
         aspects.append({
             "aspect": a, "mentions": len(hits), "reviews": len({h[2] for h in hits}),
             "positive": len(pos), "negative": len(neg), "neutral": len(hits) - len(pos) - len(neg),
             "score": sum(h[0] for h in hits) / len(hits),
+            "critic_score": sum(by_kind["critic"]) / len(by_kind["critic"]) if by_kind["critic"] else None,
+            "audience_score": sum(by_kind["user"]) / len(by_kind["user"]) if by_kind["user"] else None,
             "praise": best[1] if best[0] >= 0.6 else None,
             "criticism": worst[1] if worst[0] <= 0.4 else None,
         })
@@ -516,6 +576,7 @@ def analyse(reviews: list[Review], predict: PredictFn, topics: TopicFn | None = 
         "rating_agreement": (sum(r["rating_agrees"] for r in rated_rows) / len(rated_rows)) if rated_rows else None,
         "n_rated": len(rated_rows),
         "avg_words": sum(r["words"] for r in rows) / n,
+        "spoilers": sum(spoilers),
         "reviews": sorted(rows, key=lambda r: -r["words"]),
     }
 
@@ -617,13 +678,133 @@ def report(movie_id: str, predict: PredictFn, topics: TopicFn | None = None, ref
                 src_status["Wikipedia"] = {"ok": False, "error": str(exc)}
 
         store_reviews(movie_id, reviews)
+        analysis = analyse(reviews, predict, topics)
         return {
             "id": movie_id, "movie": movie, "source_status": src_status,
             "fetched_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
-            "analysis": analyse(reviews, predict, topics),
+            "analysis": analysis,
+            "critics_vs_audience": critics_vs_audience(movie, analysis),
         }
 
-    return cached(f"report:{movie_id}", config.LIVE_CACHE_HOURS, run, refresh)
+    return cached(f"report:v2:{movie_id}", config.LIVE_CACHE_HOURS, run, refresh)
+
+
+def _mean(xs: list[float]) -> float | None:
+    return sum(xs) / len(xs) if xs else None
+
+
+def critics_vs_audience(movie: dict, analysis: dict) -> dict | None:
+    """Every critic signal and every audience signal on a 0-100 scale, and where the two sides disagree.
+
+    Critics: Rotten Tomatoes, Metacritic and the sentiment of the critics' paragraphs on Wikipedia.
+    Audience: IMDb and TMDB user ratings and the sentiment of the user reviews."""
+    scores = {s["source"]: s for s in (movie.get("omdb") or {}).get("scores", [])}
+    rows = analysis.get("reviews", [])
+    text_score = {k: _mean([r["positive"] for r in rows if r["kind"] == k]) for k in ("critic", "user")}
+    counts = {k: sum(r["kind"] == k for r in rows) for k in ("critic", "user")}
+
+    critics, audience = [], []
+    for src, label in (("Rotten Tomatoes", "Rotten Tomatoes"), ("Metacritic", "Metacritic")):
+        if scores.get(src, {}).get("normalised") is not None:
+            critics.append({"label": label, "value": round(scores[src]["normalised"]), "display": scores[src]["value"]})
+    if text_score["critic"] is not None:
+        critics.append({"label": "Critics' reviews", "value": round(100 * text_score["critic"]),
+                        "display": f"{counts['critic']} read", "from_text": True})
+    imdb = scores.get("Internet Movie Database", {})
+    if imdb.get("normalised") is not None:
+        audience.append({"label": "IMDb users", "value": round(imdb["normalised"]), "display": imdb["value"]})
+    if movie.get("tmdb_rating") and movie.get("tmdb_votes"):
+        audience.append({"label": "TMDB users", "value": round(movie["tmdb_rating"] * 10),
+                         "display": f"{movie['tmdb_rating']:.1f}/10"})
+    if text_score["user"] is not None:
+        audience.append({"label": "User reviews", "value": round(100 * text_score["user"]),
+                         "display": f"{counts['user']} read", "from_text": True})
+    if not critics or not audience:
+        return None
+
+    c_avg = round(_mean([x["value"] for x in critics]))
+    a_avg = round(_mean([x["value"] for x in audience]))
+    gap = c_avg - a_avg
+    aspects = [{"aspect": x["aspect"], "critics": round(100 * x["critic_score"]), "audience": round(100 * x["audience_score"])}
+               for x in analysis.get("aspects", []) if x.get("critic_score") is not None and x.get("audience_score") is not None]
+    aspects.sort(key=lambda x: -abs(x["critics"] - x["audience"]))
+    return {"critics": critics, "audience": audience, "critics_avg": c_avg, "audience_avg": a_avg, "gap": gap,
+            "headline": disagreement(gap, aspects), "aspects": aspects}
+
+
+def disagreement(gap: int, aspects: list[dict]) -> str:
+    if abs(gap) < 8:
+        first = "Critics and audiences broadly agree on this one."
+    elif gap > 0:
+        first = f"Critics like it more than audiences do ({gap} points higher)."
+    else:
+        first = f"Audiences like it more than critics do ({-gap} points higher)."
+    split = [x for x in aspects if abs(x["critics"] - x["audience"]) >= 20]
+    if split:
+        x = split[0]
+        who = "critics" if x["critics"] > x["audience"] else "audiences"
+        first += f" The biggest split is the {x['aspect'].lower()}, which {who} rate higher."
+    return first
+
+
+def _praised(movie_id: str) -> list[str]:
+    """The aspects reviewers praise most in a film we have already analysed (from the cache, never fetched)."""
+    with closing(_cache_con()) as con:
+        row = con.execute("SELECT payload FROM live_cache WHERE key = ?", (f"report:v2:{movie_id}",)).fetchone()
+    if not row:
+        return []
+    aspects = json.loads(row[0])["analysis"].get("aspects", [])
+    good = [a for a in aspects if a["mentions"] >= 2 and a["score"] >= 0.6]
+    return [a["aspect"] for a in sorted(good, key=lambda a: -a["score"])][:3]
+
+
+def similar(movie_id: str, refresh: bool = False) -> dict:
+    """'If you liked X': TMDB recommendations, explained by what reviewers praised in X and,
+    for films already analysed here, re-ranked so the ones praised for the same things come first."""
+    if not movie_id.startswith("tmdb:") or not config.TMDB_API_KEY:
+        return {"results": [], "praised": []}
+    tid = movie_id.split(":", 1)[1]
+    out = cached(f"similar:{tid}", 24, lambda: {"results": tmdb_recommendations(tid)}, refresh)
+    praised = _praised(movie_id)
+    for m in out["results"]:
+        shared = [a for a in _praised(m["id"]) if a in praised]
+        m["shared"] = shared
+    out["results"].sort(key=lambda m: -len(m["shared"]))
+    out["praised"] = praised
+    return out
+
+
+GENRES = {
+    28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy", 80: "Crime", 99: "Documentary", 18: "Drama",
+    10751: "Family", 14: "Fantasy", 36: "History", 27: "Horror", 10402: "Music", 9648: "Mystery", 10749: "Romance",
+    878: "Science Fiction", 53: "Thriller", 10752: "War", 37: "Western",
+}
+MOODS = {
+    "feel-good": ("Feel-good", "35|10751|10402"),
+    "mind-bending": ("Mind-bending", "878|9648"),
+    "edge-of-your-seat": ("Edge of your seat", "53|28|80"),
+    "heartfelt": ("Heartfelt", "10749|18"),
+    "spooky": ("Spooky", "27"),
+    "epic": ("Epic adventures", "12|14"),
+    "animated": ("Animated", "16"),
+    "true-stories": ("True stories", "99|36"),
+}
+
+
+def discover(mood: str | None = None, genre: int | None = None, refresh: bool = False) -> dict:
+    """Browse by mood (a set of genres) or by a single genre."""
+    if mood:
+        if mood not in MOODS:
+            raise LiveError("unknown mood")
+        label, genres = MOODS[mood]
+    elif genre in GENRES:
+        label, genres = GENRES[genre], str(genre)
+    else:
+        raise LiveError("pick a mood or a genre")
+    if not config.TMDB_API_KEY:
+        return {"label": label, "results": []}
+    res = cached(f"discover:{genres}", 12, lambda: {"results": tmdb_discover(genres)}, refresh)
+    return {"label": label, **res}
 
 
 def trending(refresh: bool = False) -> dict:
