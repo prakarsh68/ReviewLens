@@ -469,10 +469,13 @@ def analyse(reviews: list[Review], predict: PredictFn, topics: TopicFn | None = 
     timeline = Counter(r["created"][:4] for r in rows if r["created"])
     rated_rows = [r for r in rows if r["rating_agrees"] is not None]
 
+    score = round(100 * sum(r["positive"] for r in rows) / n)
     return {
         "n": n,
+        "verdict": verdict(score),
+        "summary": summarise(score, aspects),
         "positive_share": sum(r["positive"] >= 0.5 for r in rows) / n,
-        "score": round(100 * sum(r["positive"] for r in rows) / n),
+        "score": score,
         "split": {k: split.get(k, 0) for k in ("positive", "mixed", "negative")},
         "sources": sources,
         "aspects": aspects,
@@ -484,6 +487,40 @@ def analyse(reviews: list[Review], predict: PredictFn, topics: TopicFn | None = 
         "avg_words": sum(r["words"] for r in rows) / n,
         "reviews": sorted(rows, key=lambda r: -r["words"]),
     }
+
+
+def verdict(score: int) -> str:
+    """One word for the overall mood of the reviews."""
+    if score >= 75:
+        return "Loved"
+    if score >= 60:
+        return "Liked"
+    if score >= 45:
+        return "Mixed"
+    if score >= 30:
+        return "Disliked"
+    return "Panned"
+
+
+def _join(names: list[str]) -> str:
+    names = [x.lower() for x in names]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def summarise(score: int, aspects: list[dict]) -> str:
+    """A plain-English summary built from the overall score and the aspect results."""
+    mood = {"Loved": "Reviewers love this film", "Liked": "Reviewers mostly like this film",
+            "Mixed": "Opinion on this film is split", "Disliked": "Reviewers mostly dislike this film",
+            "Panned": "Reviewers strongly dislike this film"}[verdict(score)]
+    talked = [a for a in aspects if a["mentions"] >= 2]
+    good = [a["aspect"] for a in sorted(talked, key=lambda a: -a["score"]) if a["score"] >= 0.6][:3]
+    bad = [a["aspect"] for a in sorted(talked, key=lambda a: a["score"]) if a["score"] <= 0.45][:2]
+    parts = [mood + "."]
+    if good:
+        parts.append(f"The {_join(good)} {'gets' if len(good) == 1 else 'get'} the most praise.")
+    if bad:
+        parts.append(f"The main complaints are about the {_join(bad)}.")
+    return " ".join(parts)
 
 
 # ---------------------------------------------------------------------------- facade

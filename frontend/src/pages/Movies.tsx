@@ -5,8 +5,9 @@ import {
 } from "lucide-react";
 import { get, num, pct } from "../api";
 import { useApi } from "../useApi";
+import { pushRecent } from "../recent";
 import {
-  Badge, Button, Card, CardTitle, ConfidenceRow, Empty, ErrorNote, Legend, Meter, PageHeader, Segmented, SentimentBadge, Skeleton, Spinner, Tabs, cx,
+  Badge, Button, Card, CardTitle, Empty, ErrorNote, Legend, Meter, PageHeader, Segmented, SentimentBadge, Skeleton, Spinner, Tabs, cx,
 } from "../components/ui";
 import WordCloud from "../components/WordCloud";
 
@@ -47,8 +48,8 @@ function SearchView() {
   const s = status.data;
   return (
     <>
-      <PageHeader eyebrow="Live data" title="Movie reviews, analysed live"
-        description="Search any film. ReviewLens pulls user reviews, critic coverage and aggregate scores, then runs them through the trained models." />
+      <PageHeader eyebrow="Live data" title="What do people think of it?"
+        description="Search any film. ReviewLens gathers user reviews, critic coverage and scores, and tells you what people really think." />
 
       <form onSubmit={(e) => { e.preventDefault(); run(q); }}
         className="flex items-center gap-2 rounded-2xl border border-line bg-card p-2 shadow-[var(--shadow)] transition focus-within:border-accent focus-within:shadow-[0_0_0_5px_var(--accent-soft)]">
@@ -150,7 +151,6 @@ function ReviewCard({ r }: { r: Rev }) {
         <div className="ml-auto flex items-center gap-3">
           {r.rating != null && <span className="inline-flex items-center gap-1 text-[12.5px] font-medium text-ink-2"><Star className="h-3.5 w-3.5 fill-[var(--accent)] text-accent" />{r.rating}/10</span>}
           <SentimentBadge label={r.type} />
-          <ConfidenceRow positive={r.positive} />
         </div>
       </div>
       <p className={cx("whitespace-pre-line text-[14px] leading-relaxed text-ink-2", !open && long && "line-clamp-4")}>{r.text}</p>
@@ -173,6 +173,9 @@ function Report({ id }: { id: string }) {
 
   const a = data?.analysis;
   const m = data?.movie;
+  useEffect(() => {
+    if (m) pushRecent({ id, title: m.title, year: m.year, poster: m.poster, verdict: a?.n ? a.verdict : undefined });
+  }, [m, a, id]);
   const reviews: Rev[] = useMemo(() => (a?.reviews ?? []).filter((r: Rev) => (src === "all" || r.source === src) && (kind === "all" || r.type === kind)), [a, src, kind]);
 
   if (error) return <><BackLink onClick={() => nav(-1)} /><ErrorNote message={error} /></>;
@@ -180,7 +183,7 @@ function Report({ id }: { id: string }) {
     <>
       <BackLink onClick={() => nav(-1)} />
       <div className="flex gap-7"><Skeleton className="h-[270px] w-[180px] shrink-0" /><div className="flex-1 space-y-4"><Skeleton className="h-10 w-2/3" /><Skeleton className="h-5 w-1/3" /><Skeleton className="h-24 w-full" /></div></div>
-      <div className="mt-8 flex items-center gap-3 text-[13.5px] text-muted"><Spinner /> Fetching reviews from every source and running the models…</div>
+      <div className="mt-8 flex items-center gap-3 text-[13.5px] text-muted"><Spinner /> Gathering reviews from every source…</div>
     </>
   );
 
@@ -225,7 +228,7 @@ function Report({ id }: { id: string }) {
         <>
           {/* scores */}
           <div className="mb-10 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
-            <ScoreCard accent label="ReviewLens score" value={`${a.score}`} sub={`${a.split.positive} of ${a.n} reviews positive`} />
+            <ScoreCard accent label="Audience sentiment" value={a.verdict ?? `${a.score}`} sub={`${a.score}/100 · ${a.split.positive} of ${a.n} reviews positive`} />
             {scores.map((s: { label: string; value: string; sub?: string; url?: string }) => <ScoreCard key={s.label} {...s} />)}
             {tmdbUsers && <ScoreCard {...tmdbUsers} />}
           </div>
@@ -240,17 +243,10 @@ function Report({ id }: { id: string }) {
           {tab === "overview" && (
             <div className="fade-up space-y-6">
               <Card>
-                <CardTitle title="How reviewers feel" subtitle="Each review scored by the logistic-regression model. Reviews that clearly praise some things and criticise others count as mixed." />
-                <div className="grid gap-8 md:grid-cols-[1fr_auto] md:items-center">
-                  <div>
-                    <SplitBar split={a.split} n={a.n} />
-                    <div className="mt-4"><Legend items={[{ label: `Positive · ${a.split.positive}`, color: "var(--pos)" }, { label: `Mixed · ${a.split.mixed}`, color: "var(--subtle)" }, { label: `Negative · ${a.split.negative}`, color: "var(--neg)" }]} /></div>
-                  </div>
-                  <div className="flex gap-8 text-[13px]">
-                    <div><div className="text-muted">Avg. length</div><div className="mt-1 font-display text-[22px] font-semibold tabular-nums">{Math.round(a.avg_words)} <span className="text-[13px] font-normal text-subtle">words</span></div></div>
-                    {a.rating_agreement != null && <div><div className="text-muted">Stars agree with text</div><div className="mt-1 font-display text-[22px] font-semibold tabular-nums">{pct(a.rating_agreement, 0)} <span className="text-[13px] font-normal text-subtle">of {a.n_rated}</span></div></div>}
-                  </div>
-                </div>
+                <div className="mb-2 text-[12.5px] font-medium uppercase tracking-[0.12em] text-subtle">In short</div>
+                {a.summary && <p className="mb-7 max-w-3xl font-display text-[21px] leading-snug tracking-[-0.015em] text-ink">{a.summary}</p>}
+                <SplitBar split={a.split} n={a.n} />
+                <div className="mt-4"><Legend items={[{ label: `Positive · ${a.split.positive}`, color: "var(--pos)" }, { label: `Mixed · ${a.split.mixed}`, color: "var(--subtle)" }, { label: `Negative · ${a.split.negative}`, color: "var(--neg)" }]} /></div>
               </Card>
 
               <div className="grid gap-6 md:grid-cols-2">

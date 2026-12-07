@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  ArrowRight, BarChart3, Brain, Clapperboard, FileSearch, Code2, Layers, Network, Quote, ScanText, Search, ShieldCheck, Sparkles, Type, Zap,
+  ArrowRight, Clapperboard, Code2, Layers, Quote, ScanText, Search, ShieldCheck, Sparkles, Zap,
 } from "lucide-react";
-import { get, pct, post } from "../api";
+import { pct, post } from "../api";
 import HighlightedText from "../components/HighlightedText";
 import { Badge, Button, Logo, PolarityBar, Reveal, ThemeToggle } from "../components/ui";
-import { useTheme } from "../theme";
 
 const DEMOS = [
   "The cinematography is breathtaking and the lead performance is unforgettable. A must-see.",
@@ -76,31 +75,22 @@ function DemoCard() {
 }
 
 const FEATURES = [
-  { icon: Clapperboard, title: "Live movie reviews", text: "Search any film. User reviews, critic coverage and IMDb, Rotten Tomatoes and Metacritic scores, analysed in seconds.", to: "/app/movies" },
-  { icon: Sparkles, title: "Explainable sentiment", text: "Five models side by side, with every word that pushed the verdict highlighted.", to: "/app/analyze" },
-  { icon: Layers, title: "Topics & aspects", text: "LDA and LSA find the themes; aspect analysis tells you if the acting, story or music landed.", to: "/app/topics" },
-  { icon: FileSearch, title: "Similar-review search", text: "TF-IDF vectors and cosine similarity over 50,000 reviews, in milliseconds.", to: "/app/search" },
-  { icon: Type, title: "Smart autocomplete", text: "A trigram language model, written from scratch, suggests the next word as you type.", to: "/app/autocomplete" },
-  { icon: Network, title: "Word embeddings", text: "CBOW and Skip-gram vectors you can explore on a map, or do arithmetic with.", to: "/app/embeddings" },
+  { icon: Clapperboard, title: "Every review, one page", text: "Search any film. User reviews, critics and IMDb, Rotten Tomatoes and Metacritic scores, gathered for you in seconds.", to: "/app/movies" },
+  { icon: Layers, title: "What people talk about", text: "See whether the acting, story, music or pacing landed, with real quotes for and against.", to: "/app/movies" },
+  { icon: Sparkles, title: "Check any review", text: "Paste a review and get a clear verdict, with the words that decided it highlighted.", to: "/app/analyze" },
 ];
 
 const STEPS = [
-  { n: "01", title: "Collect", text: "CSV, scraper or live APIs" },
-  { n: "02", title: "Clean", text: "Regex, HTML and PII masking" },
-  { n: "03", title: "Preprocess", text: "Tokens, lemmas, POS, negations kept" },
-  { n: "04", title: "Represent", text: "BOW, TF-IDF, embeddings, sequences" },
-  { n: "05", title: "Model", text: "NB, LR, LSTM, LDA, n-grams" },
+  { n: "01", title: "Search a movie", text: "Type a title and press Enter." },
+  { n: "02", title: "We read the reviews", text: "User reviews, critics and scores from several websites." },
+  { n: "03", title: "You get the answer", text: "An overall verdict, what people praise and what they criticise." },
 ];
 
 export default function Landing() {
   const nav = useNavigate();
-  const { c } = useTheme();
   const [q, setQ] = useState("");
-  const [ov, setOv] = useState<{ models: { model: string; name: string; family: string; accuracy: number }[]; n_reviews: number } | null>(null);
-  useEffect(() => { get("/overview").then(setOv).catch(() => setOv(null)); }, []);
 
   const go = (e?: React.FormEvent) => { e?.preventDefault(); nav(q.trim() ? `/app/movies?q=${encodeURIComponent(q.trim())}` : "/app/movies"); };
-  const best = ov?.models?.[0];
 
   return (
     <div className="min-h-screen overflow-x-hidden">
@@ -111,7 +101,6 @@ export default function Landing() {
           <nav className="hidden items-center gap-8 text-[13.5px] font-medium text-muted md:flex">
             <a href="#features" className="transition hover:text-ink">Features</a>
             <a href="#how" className="transition hover:text-ink">How it works</a>
-            <a href="#results" className="transition hover:text-ink">Results</a>
           </nav>
           <div className="flex items-center gap-2">
             <a href="https://github.com/prakarsh68/ReviewLens" target="_blank" rel="noreferrer" className="hidden h-9 w-9 place-items-center rounded-xl border border-line bg-card text-muted transition hover:text-ink sm:grid" aria-label="GitHub"><Code2 className="h-4 w-4" /></a>
@@ -147,31 +136,14 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* stats */}
-      <section className="border-y border-line bg-card/50">
-        <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-y-8 px-5 py-12 sm:px-8 md:grid-cols-4">
-          {[
-            [ov?.n_reviews ? `${(ov.n_reviews / 1000).toFixed(0)}k` : "50k", "reviews in the training corpus"],
-            [best ? pct(best.accuracy, 1) : "90.9%", "test accuracy, best model"],
-            ["5", "sentiment models compared"],
-            ["13", "course concepts implemented"],
-          ].map(([v, l], i) => (
-            <Reveal key={l} delay={i * 80} className="text-center">
-              <div className="font-display text-[40px] font-semibold tracking-[-0.04em] text-ink">{v}</div>
-              <div className="mt-1 text-[13px] text-muted">{l}</div>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
       {/* features */}
       <section id="features" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-28 sm:px-8">
         <Reveal className="mx-auto mb-16 max-w-2xl text-center">
           <div className="mb-3 text-[12px] font-semibold uppercase tracking-[0.18em] text-accent-text">Features</div>
           <h2 className="font-display text-[38px] font-semibold leading-tight tracking-[-0.035em]">Everything a review can tell you</h2>
-          <p className="mt-4 text-[16px] leading-relaxed text-muted">Classical NLP, statistical models and deep learning, in one fast and honest interface.</p>
+          <p className="mt-4 text-[16px] leading-relaxed text-muted">Skip the hundreds of reviews. Get the answer.</p>
         </Reveal>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-3">
           {FEATURES.map((f, i) => (
             <Reveal key={f.title} delay={(i % 3) * 90}>
               <Link to={f.to} className="group flex h-full flex-col rounded-2xl border border-line bg-card p-7 transition-all duration-300 hover:-translate-y-1 hover:border-accent/50 hover:shadow-[0_0_0_4px_var(--accent-soft)]">
@@ -190,9 +162,9 @@ export default function Landing() {
         <div className="mx-auto max-w-[1200px] px-5 py-28 sm:px-8">
           <Reveal className="mb-16 max-w-2xl">
             <div className="mb-3 text-[12px] font-semibold uppercase tracking-[0.18em] text-accent-text">How it works</div>
-            <h2 className="font-display text-[38px] font-semibold leading-tight tracking-[-0.035em]">From raw text to insight, in five steps</h2>
+            <h2 className="font-display text-[38px] font-semibold leading-tight tracking-[-0.035em]">Three steps, no reading required</h2>
           </Reveal>
-          <div className="relative grid gap-8 md:grid-cols-5">
+          <div className="relative grid gap-8 md:grid-cols-3">
             <div className="absolute left-0 right-0 top-[22px] hidden h-px bg-gradient-to-r from-transparent via-[var(--line)] to-transparent md:block" />
             {STEPS.map((s, i) => (
               <Reveal key={s.n} delay={i * 110} className="relative">
@@ -202,43 +174,6 @@ export default function Landing() {
               </Reveal>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* results */}
-      <section id="results" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-28 sm:px-8">
-        <div className="grid items-center gap-14 lg:grid-cols-2">
-          <Reveal>
-            <div className="mb-3 text-[12px] font-semibold uppercase tracking-[0.18em] text-accent-text">Results</div>
-            <h2 className="font-display text-[38px] font-semibold leading-tight tracking-[-0.035em]">Rules, statistics or deep learning?</h2>
-            <p className="mt-5 text-[16px] leading-relaxed text-muted">
-              Every model is scored on the same 10,000 held-out IMDB reviews. A well-tuned TF-IDF model still edges out the LSTMs, and the Models page explains why.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button onClick={() => nav("/app/models")}>Compare models <BarChart3 className="h-4 w-4" /></Button>
-              <Button variant="secondary" onClick={() => nav("/app/methodology")}>Methodology</Button>
-            </div>
-          </Reveal>
-          <Reveal delay={120}>
-            <div className="rounded-3xl border border-line bg-card p-7 shadow-[var(--shadow)]">
-              <div className="mb-6 flex items-center justify-between text-[13px] text-muted"><span>Test accuracy</span><Brain className="h-4 w-4" /></div>
-              <div className="space-y-5">
-                {(ov?.models ?? []).map((m, i) => (
-                  <div key={m.model}>
-                    <div className="mb-2 flex items-baseline justify-between text-[14px]">
-                      <span className="font-medium text-ink">{m.name} <span className="ml-1.5 text-[12px] font-normal text-subtle">{m.family}</span></span>
-                      <span className="font-display font-semibold tabular-nums text-ink">{pct(m.accuracy, 1)}</span>
-                    </div>
-                    <div className="h-2.5 overflow-hidden rounded-full bg-raise-2">
-                      <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${((m.accuracy - 0.5) / 0.5) * 100}%`, background: i === 0 ? c.accent : c.subtle }} />
-                    </div>
-                  </div>
-                ))}
-                {!ov && <div className="py-10 text-center text-[13.5px] text-subtle">Start the backend to see live results.</div>}
-              </div>
-              <div className="mt-6 text-[11.5px] text-subtle">Bars start at 50% (chance level).</div>
-            </div>
-          </Reveal>
         </div>
       </section>
 
@@ -252,7 +187,7 @@ export default function Landing() {
               <Clapperboard className="h-4 w-4" /> Search a movie
             </button>
             <button onClick={() => nav("/app")} className="inline-flex h-12 items-center gap-2 rounded-xl border border-black/20 px-6 text-[15px] font-semibold transition hover:bg-black/5 active:scale-[0.98]">
-              <ScanText className="h-4 w-4" /> Open dashboard
+              <ScanText className="h-4 w-4" /> Open the app
             </button>
           </div>
         </Reveal>

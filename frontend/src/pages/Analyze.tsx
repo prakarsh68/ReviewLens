@@ -6,7 +6,7 @@ import { useAction } from "../useApi";
 import HighlightedText from "../components/HighlightedText";
 import {
   Badge, Button, Card, CardTitle, ConfidenceRow, Empty, ErrorNote, Kbd, Legend, LoadingBlock, Meter, PageHeader,
-  PolarityBar, Section, SentimentBadge, Spinner, Tabs, Textarea,
+  Disclosure, PolarityBar, Section, SentimentBadge, Spinner, Tabs, Textarea,
 } from "../components/ui";
 
 const PRESETS = [
@@ -38,8 +38,8 @@ export default function Analyze() {
 
   return (
     <>
-      <PageHeader eyebrow="Workspace" title="Analyze a review"
-        description="One review, the whole pipeline: regex cleaning, tokens and POS tags, five sentiment models side by side, the words behind the verdict, its topics and its nearest neighbours." />
+      <PageHeader eyebrow="Check a review" title="Is this review positive or negative?"
+        description="Paste any review, from a movie, a product or a restaurant. You get a clear verdict and the words that decided it." />
 
       <Card>
         <Textarea rows={5} value={text} onChange={(e) => setText(e.target.value)}
@@ -79,23 +79,24 @@ export default function Analyze() {
                         <span className="text-[30px] font-semibold tracking-[-0.03em]" style={{ color: avg >= 0.5 ? "var(--pos-text)" : "var(--neg-text)" }}>
                           {avg >= 0.5 ? "Positive" : "Negative"}
                         </span>
-                        <Badge tone="outline">{agree} of {preds.length} models agree</Badge>
+                        <Badge tone="outline">{strength(avg, agree, preds.length)}</Badge>
                       </div>
                     </div>
                     <div className="w-full max-w-[260px]">
-                      <div className="mb-1.5 flex justify-between text-[12px] text-subtle"><span>Negative</span><span className="tabular-nums">P(positive) = {pct(avg)}</span><span>Positive</span></div>
+                      <div className="mb-1.5 flex justify-between text-[12px] text-subtle"><span>Negative</span><span>Positive</span></div>
                       <PolarityBar positive={avg} height={8} />
                     </div>
                   </div>
                   <div className="mt-6 border-t border-line-2 pt-5">
                     <div className="mb-3 flex items-center justify-between">
-                      <Section title="Why: word contributions (logistic regression)"><span /></Section>
-                      <Legend items={[{ label: "Pushes positive", color: POS }, { label: "Pushes negative", color: NEG }]} />
+                      <Section title="Words that decided it"><span /></Section>
+                      <Legend items={[{ label: "Positive words", color: POS }, { label: "Negative words", color: NEG }]} />
                     </div>
                     <HighlightedText text={data.cleaning.cleaned} spans={data.highlights} />
                   </div>
                 </Card>
-              <Tabs value={tab} onChange={setTab} className="!mb-0" tabs={[
+              <Disclosure title={<span>Technical details <span className="ml-2 font-normal text-subtle">every model, the pipeline and similar reviews</span></span>}>
+              <Tabs value={tab} onChange={setTab} tabs={[
                 { value: "models", label: "Models", count: preds.length },
                 { value: "drivers", label: "Drivers & topics" },
                 { value: "pipeline", label: "Pipeline" },
@@ -214,6 +215,7 @@ export default function Analyze() {
               <a href="/app/search" className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-ink hover:underline">Open similar-review search <ArrowRight className="h-3.5 w-3.5" /></a>
             </Card>
               </div>}
+              </Disclosure>
             </div>
           </div>
         )}
@@ -239,4 +241,10 @@ function TokenRow({ tokens, dim, neg }: { tokens: string[]; dim?: Set<string>; n
       {tokens.length > 90 && <span className="px-1 text-[12.5px] text-subtle">+{tokens.length - 90} more</span>}
     </div>
   );
+}
+
+function strength(p: number, agree: number, total: number) {
+  const d = Math.abs(p - 0.5);
+  const sure = d > 0.35 && agree === total ? "Very clear" : d > 0.2 ? "Clear" : "Leaning";
+  return `${sure} verdict`;
 }

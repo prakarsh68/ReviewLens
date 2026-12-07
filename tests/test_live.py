@@ -83,3 +83,17 @@ def test_missing_source_is_reported_not_fatal(monkeypatch):
 def test_score_normalisation_edge_cases():
     assert live._normalise_score("N/A") is None
     assert live._normalise_score("3.5/5") == 70.0
+
+
+def test_summary_is_plain_english():
+    from reviewlens.live import summarise, verdict
+
+    aspects = [
+        {"aspect": "Acting", "mentions": 5, "score": 0.9},
+        {"aspect": "Pacing", "mentions": 4, "score": 0.2},
+        {"aspect": "Ending", "mentions": 1, "score": 0.1},  # too few mentions to count
+    ]
+    text = summarise(68, aspects)
+    assert verdict(68) == "Liked" and verdict(20) == "Panned"
+    assert text.startswith("Reviewers mostly like this film.")
+    assert "acting" in text and "pacing" in text and "ending" not in text

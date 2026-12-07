@@ -85,11 +85,14 @@ python -m reviewlens serve             # http://localhost:8000
 
 ## What's inside
 
+The sidebar shows the three user-facing tools (Movie reviews, Check a review, Bulk analysis). The technical views
+(Text explorer, Similar reviews, Topics, Autocomplete, Word embeddings, Models, Methodology) sit in a collapsible **Lab** section.
+
 | View | What you see | Course topic |
 |---|---|---|
 | **Movie reviews (live)** | Search any film, then: the ReviewLens score next to IMDb / RT / Metacritic / TMDB, a positive / mixed / negative split, aspect sentiment (acting, story, pacing, music…) with quotes, praised and criticised keywords, every review filterable by website and type, and per-source status | 1.2, 2.x, 3.3, 3.4 |
-| **Analyze a review** | All five models' verdicts, word-level highlighting of what drove the verdict, the full preprocessing trace (tokens → lemmas → POS → integer encoding → padding), the topic mix and the closest reviews | 1.3, 2.1–2.7, 3.2–3.4, 4.1 |
-| **Data studio** | Upload a CSV, scrape a URL (robots.txt respected) or paste reviews, and get a batch report: sentiment, themes, praised and criticised terms | 1.2 |
+| **Check a review** | All five models' verdicts, word-level highlighting of what drove the verdict, the full preprocessing trace (tokens → lemmas → POS → integer encoding → padding), the topic mix and the closest reviews | 1.3, 2.1–2.7, 3.2–3.4, 4.1 |
+| **Bulk analysis** | Upload a CSV, scrape a URL (robots.txt respected) or paste reviews, and get a batch report: sentiment, themes, praised and criticised terms | 1.2 |
 | **Text explorer** | Word clouds, top and distinctive keywords, POS distribution, review lengths, stemming vs lemmatisation, bigrams | 2.1–2.4, 1.6 |
 | **Similar reviews** | TF-IDF + cosine search over 50k reviews, plus the slide's 3-document TF-IDF example reproduced exactly | 3.2 |
 | **Topics** | LDA and LSA side by side, a coherence sweep, sentiment per topic, and topic inference for any text | 3.4 |

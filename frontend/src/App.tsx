@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import {
-  BarChart3, BookOpen, Clapperboard, FileSearch, Home, LayoutGrid, Layers, Menu, Network, ScanText, Sparkles, Type, UploadCloud, X,
+  BarChart3, BookOpen, ChevronDown, Clapperboard, FileSearch, FlaskConical, Home, LayoutGrid, Layers, Menu, Network, ScanText, Sparkles, Type, UploadCloud, X,
 } from "lucide-react";
 import { get } from "./api";
 import { cx, LoadingBlock, Logo, ThemeToggle } from "./components/ui";
@@ -19,34 +19,48 @@ const Embeddings = lazy(() => import("./pages/Embeddings"));
 const Models = lazy(() => import("./pages/Models"));
 const Methodology = lazy(() => import("./pages/Methodology"));
 
-const NAV = [
-  { group: null, items: [
-    { to: "/app", label: "Dashboard", icon: LayoutGrid },
-    { to: "/app/movies", label: "Movie reviews", icon: Clapperboard, badge: "Live" },
-  ]},
-  { group: "Analyze", items: [
-    { to: "/app/analyze", label: "Single review", icon: Sparkles },
-    { to: "/app/studio", label: "Data studio", icon: UploadCloud },
-  ]},
-  { group: "Explore", items: [
-    { to: "/app/explorer", label: "Text explorer", icon: ScanText },
-    { to: "/app/search", label: "Similar reviews", icon: FileSearch },
-    { to: "/app/topics", label: "Topics", icon: Layers },
-  ]},
-  { group: "Language", items: [
-    { to: "/app/autocomplete", label: "Autocomplete", icon: Type },
-    { to: "/app/embeddings", label: "Word embeddings", icon: Network },
-  ]},
-  { group: "Evaluate", items: [
-    { to: "/app/models", label: "Models", icon: BarChart3 },
-    { to: "/app/methodology", label: "Methodology", icon: BookOpen },
-  ]},
+const MAIN = [
+  { to: "/app", label: "Home", icon: LayoutGrid },
+  { to: "/app/movies", label: "Movie reviews", icon: Clapperboard, badge: "Live" },
+  { to: "/app/analyze", label: "Check a review", icon: Sparkles },
+  { to: "/app/studio", label: "Bulk analysis", icon: UploadCloud },
+];
+const LAB = [
+  { to: "/app/explorer", label: "Text explorer", icon: ScanText },
+  { to: "/app/search", label: "Similar reviews", icon: FileSearch },
+  { to: "/app/topics", label: "Topics", icon: Layers },
+  { to: "/app/autocomplete", label: "Autocomplete", icon: Type },
+  { to: "/app/embeddings", label: "Word embeddings", icon: Network },
+  { to: "/app/models", label: "Models", icon: BarChart3 },
+  { to: "/app/methodology", label: "Methodology", icon: BookOpen },
 ];
 
+type Item = { to: string; label: string; icon: typeof Home; badge?: string };
+
+function NavItem({ to, label, icon: Icon, badge, onNavigate, small }: Item & { onNavigate?: () => void; small?: boolean }) {
+  return (
+    <NavLink to={to} end={to === "/app"} onClick={onNavigate} className={({ isActive }) => cx(
+      "group relative flex items-center gap-3 rounded-xl px-3 font-medium transition-all duration-200",
+      small ? "py-2 text-[13px]" : "py-2.5 text-[14px]",
+      isActive ? "bg-raise text-ink" : "text-muted hover:bg-raise/60 hover:text-ink",
+    )}>
+      {({ isActive }) => (<>
+        <span className={cx("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity", isActive ? "opacity-100" : "opacity-0")} />
+        <Icon className={cx(small ? "h-4 w-4" : "h-[18px] w-[18px]", isActive ? "text-accent-text" : "text-subtle group-hover:text-ink")} strokeWidth={1.8} />
+        <span className="flex-1">{label}</span>
+        {badge && <span className="rounded-md bg-accent px-1.5 py-[1px] text-[10px] font-bold uppercase tracking-wider text-accent-ink">{badge}</span>}
+      </>)}
+    </NavLink>
+  );
+}
+
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const [health, setHealth] = useState<{ models: string[] } | null>(null);
+  const loc = useLocation();
+  const inLab = LAB.some((i) => loc.pathname.startsWith(i.to));
+  const [labOpen, setLabOpen] = useState(inLab);
+  const [online, setOnline] = useState<boolean | null>(null);
   useEffect(() => {
-    const load = () => get("/health").then(setHealth).catch(() => setHealth(null));
+    const load = () => get("/health").then(() => setOnline(true)).catch(() => setOnline(false));
     load();
     const t = setInterval(load, 15000);
     return () => clearInterval(t);
@@ -57,35 +71,22 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <Logo size={30} />
         <span className="font-display text-[17px] font-semibold tracking-[-0.02em] text-ink">ReviewLens</span>
       </Link>
-      <nav className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-3 pb-4 pt-2">
-        {NAV.map((g, gi) => (
-          <div key={gi}>
-            {g.group && <div className="px-3 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-subtle">{g.group}</div>}
-            <div className="space-y-0.5">
-              {g.items.map(({ to, label, icon: Icon, ...rest }) => (
-                <NavLink key={to} to={to} end={to === "/app"} onClick={onNavigate} className={({ isActive }) => cx(
-                  "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-all duration-200",
-                  isActive ? "bg-raise text-ink" : "text-muted hover:bg-raise/60 hover:text-ink",
-                )}>
-                  {({ isActive }) => (<>
-                    <span className={cx("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity", isActive ? "opacity-100" : "opacity-0")} />
-                    <Icon className={cx("h-[17px] w-[17px]", isActive ? "text-accent-text" : "text-subtle group-hover:text-ink")} strokeWidth={1.8} />
-                    <span className="flex-1">{label}</span>
-                    {"badge" in rest && <span className="rounded-md bg-accent px-1.5 py-[1px] text-[10px] font-bold uppercase tracking-wider text-accent-ink">{rest.badge}</span>}
-                  </>)}
-                </NavLink>
-              ))}
-            </div>
+      <nav className="scrollbar-thin flex-1 overflow-y-auto px-3 pb-4 pt-2">
+        <div className="space-y-1">{MAIN.map((i) => <NavItem key={i.to} {...i} onNavigate={onNavigate} />)}</div>
+        <div className="mt-8">
+          <button onClick={() => setLabOpen(!labOpen)} className="flex w-full items-center gap-2 px-3 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-subtle transition hover:text-ink">
+            <FlaskConical className="h-3.5 w-3.5" />Lab<span className="ml-1 normal-case tracking-normal text-subtle/80">· how it works</span>
+            <ChevronDown className={cx("ml-auto h-3.5 w-3.5 transition-transform duration-300", labOpen && "rotate-180")} />
+          </button>
+          <div className={cx("grid transition-all duration-300", labOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
+            <div className="space-y-0.5 overflow-hidden">{LAB.map((i) => <NavItem key={i.to} {...i} small onNavigate={onNavigate} />)}</div>
           </div>
-        ))}
+        </div>
       </nav>
       <div className="flex items-center gap-2 border-t border-line px-4 py-4">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-[12px] font-medium text-ink">
-            <span className={cx("h-2 w-2 rounded-full", health ? "bg-[#22c55e] shadow-[0_0_0_3px_rgba(34,197,94,0.18)]" : "bg-subtle")} />
-            {health ? "API connected" : "Connecting…"}
-          </div>
-          <div className="mt-0.5 truncate text-[11.5px] text-subtle">{health ? `${health.models.length} sentiment models` : "Start the backend"}</div>
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-[12px] font-medium text-muted">
+          <span className={cx("h-2 w-2 rounded-full", online ? "bg-[#22c55e] shadow-[0_0_0_3px_rgba(34,197,94,0.18)]" : online === false ? "bg-neg" : "bg-subtle")} />
+          {online ? "Ready" : online === false ? "Server offline" : "Connecting…"}
         </div>
         <Link to="/" onClick={onNavigate} title="Home" className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-card text-muted transition hover:text-ink"><Home className="h-4 w-4" /></Link>
         <ThemeToggle />

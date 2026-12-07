@@ -37,8 +37,8 @@ export default function DataStudio() {
 
   return (
     <>
-      <PageHeader eyebrow="Workspace" title="Data studio"
-        description="Bring your own reviews. Upload a CSV, scrape a page (robots.txt is respected) or paste lines of text, and get a full report from the trained models." />
+      <PageHeader eyebrow="Bulk analysis" title="Analyse many reviews at once"
+        description="Bring your own reviews. Upload a CSV, scrape a page (robots.txt is respected) or paste lines of text, and get one summary report." />
 
       <Card>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -93,11 +93,11 @@ export default function DataStudio() {
               <Stat label="Reviews analyzed" value={num(r.n)} hint={<span className="truncate">{r.source}</span>} />
               <Stat label="Positive" value={pct(r.positive_share, 0)} hint={`${num(Math.round(r.n * r.positive_share))} reviews`} />
               <Stat label="Negative" value={pct(1 - r.positive_share, 0)} hint={`${num(r.n - Math.round(r.n * r.positive_share))} reviews`} />
-              <Stat label={r.agreement != null ? "Agreement with labels" : "Avg. confidence"} value={pct(r.agreement ?? r.avg_confidence, 0)} hint={r.agreement != null ? "vs. the CSV's own labels" : "logistic regression"} />
+              <Stat label="Overall mood" value={r.positive_share >= 0.65 ? "Positive" : r.positive_share <= 0.35 ? "Negative" : "Mixed"} hint={r.topics?.[0] ? `Most discussed: ${r.topics[0].label}` : undefined} />
             </div>
             <div className="grid gap-6 lg:grid-cols-2">
               <Card>
-                <CardTitle title="Confidence distribution" subtitle="P(positive) per review, in 10% bins" />
+                <CardTitle title="How positive the reviews read" subtitle="Number of reviews, from clearly negative (left) to clearly positive (right)" />
                 <div className="h-[220px]">
                   <ResponsiveContainer>
                     <BarChart data={hist} barCategoryGap={2}>
