@@ -124,9 +124,12 @@ def preprocess_corpus(texts: list[str], workers: int | None = None) -> list[str]
     workers = workers or max(1, (os.cpu_count() or 2))
     if workers == 1 or len(texts) < 2000:
         return [_preprocess_one(t) for t in texts]
-    from multiprocessing import get_context
+    import multiprocessing as mp
 
-    with get_context("fork").Pool(workers) as pool:
+    # "fork" is fastest but only exists on Linux/macOS; Windows uses "spawn", which re-imports
+    # this module in each worker (fine, since _preprocess_one is a top-level function).
+    method = "fork" if "fork" in mp.get_all_start_methods() else "spawn"
+    with mp.get_context(method).Pool(workers) as pool:
         return pool.map(_preprocess_one, texts, chunksize=500)
 
 
