@@ -52,11 +52,21 @@ def vader():
     return classify.Vader()
 
 
-@lru_cache(maxsize=2)
-@lru_cache(maxsize=1)
-def corpus():
-    df = collect.read_corpus("id, clean, tokens, label, split")
-    return df.set_index("id")
+@cache
+def search_index():
+    """The similar-review index, stored as float32: half the memory, the same ranking."""
+    idx = model("search")
+    idx.matrix = idx.matrix.astype(np.float32)
+    return idx
+
+
+def corpus_rows(ids: list[int]):
+    """Look reviews up in SQLite when needed instead of keeping all 50,000 in memory."""
+    if not ids:
+        return {}
+    marks = ",".join("?" * len(ids))
+    df = collect.read_corpus("id, clean, tokens, label", f"WHERE id IN ({marks})", [int(i) for i in ids])
+    return {int(r.id): r for r in df.itertuples(index=False)}
 
 
 _deep: dict = {}
@@ -80,9 +90,24 @@ def _load_deep() -> None:
             _deep["_error"] = str(exc)
 
 
+def _preload() -> None:
+    """Load every model in the background so the first visitor does not wait for it (slow on small hosts)."""
+    try:
+        for name in ("logreg", "naive_bayes", "lda"):
+            if (M / f"{name}.joblib").exists():
+                model(name)
+        vader()
+        preprocess.preprocess("warming up the lemmatizer")
+        if (M / "search.joblib").exists():
+            search_index()
+    except Exception:  # noqa: BLE001 - a failure here only means the first request loads it instead
+        pass
+
+
 @app.on_event("startup")
 def warm_up() -> None:
     preprocess.ensure_nltk()
+    threading.Thread(target=_preload, daemon=True).start()
     if config.DEEP_MODELS:  # off on small hosts: TensorFlow alone needs ~350 MB of RAM
         threading.Thread(target=_load_deep, daemon=True).start()
 
@@ -178,19 +203,19 @@ def topic_labels(method: str) -> list[str]:
 
 
 def search(query: str, k: int, sentiment: int | None = None) -> list[dict]:
-    idx = model("search")
+    idx = search_index()
     hits = idx.query(query, k=k * 4 if sentiment is not None else k)
-    df = corpus()
+    rows = corpus_rows([d for d, _ in hits])
     out = []
     for doc_id, score in hits:
-        if doc_id not in df.index:
+        row = rows.get(int(doc_id))
+        if row is None:
             continue
-        row = df.loc[doc_id]
-        if sentiment is not None and int(row["label"]) != sentiment:
+        if sentiment is not None and int(row.label) != sentiment:
             continue
         out.append({
-            "id": int(doc_id), "score": score, "text": row["clean"], "label": int(row["label"]),
-            "matched": idx.matched_terms(query, row["tokens"]),
+            "id": int(doc_id), "score": score, "text": row.clean, "label": int(row.label),
+            "matched": idx.matched_terms(query, row.tokens),
         })
         if len(out) >= k:
             break
@@ -327,13 +352,13 @@ def api_batch_text(body: TextIn):
 
 @app.get("/api/samples")
 def api_samples(n: int = 6, label: int | None = None):
-    df = corpus()
-    df = df[df["split"] == "test"]
+    where = "WHERE split = 'test' AND length(clean) BETWEEN 200 AND 700"
+    params: list = []
     if label is not None:
-        df = df[df["label"] == label]
-    df = df[df["clean"].str.len().between(200, 700)]
-    s = df.sample(min(n, len(df)))
-    return [{"id": int(i), "text": r["clean"], "label": int(r["label"])} for i, r in s.iterrows()]
+        where += " AND label = ?"
+        params.append(int(label))
+    df = collect.read_corpus("id, clean, label", f"{where} ORDER BY RANDOM() LIMIT ?", [*params, max(1, min(n, 50))])
+    return [{"id": int(r.id), "text": r.clean, "label": int(r.label)} for r in df.itertuples(index=False)]
 
 
 # ------------------------------------------------------------------- live data

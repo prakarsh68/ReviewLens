@@ -24,8 +24,17 @@ _CONTRACTIONS = {"ca": "can", "wo": "will", "sha": "shall", "n't": "not", "'s": 
 _WORD_RE = re.compile(r"^[a-z][a-z'-]*$")
 
 
+_nltk_ready = False
+
+
 def ensure_nltk() -> None:
-    """Download the NLTK resources once (no-op if present)."""
+    """Download the NLTK resources once (no-op if present).
+
+    Called before every tokenisation, so after the first successful check it returns at once: recent NLTK
+    versions scan the data folders on each lookup, which made a 100-review movie report several times slower."""
+    global _nltk_ready
+    if _nltk_ready:
+        return
     needed = {
         "tokenizers/punkt_tab": "punkt_tab",
         "corpora/stopwords": "stopwords",
@@ -37,7 +46,8 @@ def ensure_nltk() -> None:
         try:
             nltk.data.find(path)
         except LookupError:
-            nltk.download(pkg, quiet=True)
+            nltk.download(pkg, quiet=True)  # wordnet stays a zip that NLTK reads in place
+    _nltk_ready = True
 
 
 @lru_cache(maxsize=1)
@@ -58,7 +68,65 @@ def core_stop_words() -> frozenset[str]:
     return frozenset(base - NEGATIONS)
 
 
-_lemmatizer = WordNetLemmatizer()
+class TableLemmatizer:
+    """WordNetLemmatizer for nouns and verbs, from a small exported table instead of all of WordNet.
+
+    NLTK keeps every part of speech, offset and synset index in memory (~140 MB); ReviewLens only ever asks
+    for noun and verb lemmas, which need the two lemma lists and their exception lists (~15 MB). The rules
+    below are NLTK's own _morphy, so the results are identical (checked by tests/test_preprocess.py)."""
+
+    SUBSTITUTIONS = {
+        "n": [("s", ""), ("ses", "s"), ("ves", "f"), ("xes", "x"), ("zes", "z"), ("ches", "ch"), ("shes", "sh"),
+              ("men", "man"), ("ies", "y")],
+        "v": [("s", ""), ("ies", "y"), ("es", "e"), ("es", ""), ("ed", "e"), ("ed", ""), ("ing", "e"), ("ing", "")],
+    }
+
+    def __init__(self, table: dict):
+        self.lemmas = {pos: set(table["lemmas"][pos]) for pos in ("n", "v")}
+        self.exceptions = table["exceptions"]
+
+    def lemmatize(self, word: str, pos: str = "n") -> str:
+        exc = self.exceptions[pos]
+        if word in exc:
+            forms = exc[word]
+        else:
+            forms = [word[: -len(old)] + new for old, new in self.SUBSTITUTIONS[pos] if word.endswith(old)]
+        found, seen = [], set()
+        for f in [word, *forms]:
+            if f in self.lemmas[pos] and f not in seen:
+                found.append(f)
+                seen.add(f)
+        return min(found, key=len) if found else word
+
+
+def export_lemma_table(path) -> None:
+    """Write the noun / verb part of WordNet that TableLemmatizer needs (run once, e.g. at Docker build)."""
+    import gzip
+    import json
+
+    from nltk.corpus import wordnet as wn
+
+    wn.ensure_loaded()
+    table = {
+        "lemmas": {pos: sorted(k for k, v in wn._lemma_pos_offset_map.items() if pos in v) for pos in ("n", "v")},
+        "exceptions": {pos: wn._exception_map[pos] for pos in ("n", "v")},
+    }
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        json.dump(table, f)
+
+
+def _make_lemmatizer():
+    path = os.environ.get("REVIEWLENS_LEMMA_TABLE")
+    if path and os.path.exists(path):
+        import gzip
+        import json
+
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            return TableLemmatizer(json.load(f))
+    return WordNetLemmatizer()
+
+
+_lemmatizer = _make_lemmatizer()
 _stemmer = PorterStemmer()
 
 

@@ -44,3 +44,23 @@ def test_vocabulary_frequency_ranked():
 def test_pad_pre_and_truncate():
     out = pad([[1, 2], [1, 2, 3, 4, 5]], 4)
     assert out.tolist() == [[0, 0, 1, 2], [2, 3, 4, 5]]
+
+
+def test_table_lemmatizer_matches_wordnet(tmp_path):
+    """The small exported table (used on low-memory hosts) gives exactly NLTK's lemmas."""
+    from nltk.stem import WordNetLemmatizer
+
+    from reviewlens.preprocess import TableLemmatizer, export_lemma_table
+
+    path = tmp_path / "lemmas.json.gz"
+    export_lemma_table(path)
+    import gzip
+    import json
+
+    table = TableLemmatizer(json.load(gzip.open(path, "rt", encoding="utf-8")))
+    wn = WordNetLemmatizer()
+    words = ("movies watched running geese mice dying abaci aardwolves women churches was were better "
+             "performances directed scenes acting hardrock is has loved cinematography boxes wolves").split()
+    for w in words:
+        for pos in ("v", "n"):
+            assert table.lemmatize(w, pos) == wn.lemmatize(w, pos), (w, pos)

@@ -26,6 +26,10 @@ def main() -> None:
     elif a.cmd == "serve":
         import uvicorn
 
+        from .assets import ensure
+
+        ensure()  # hosted deployments: fetch the models if the image was built without them
+
         uvicorn.run("reviewlens.api:app", host=a.host, port=a.port, reload=a.reload)
     elif a.cmd == "download":
         from .collect import download_imdb

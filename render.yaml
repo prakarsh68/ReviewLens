@@ -1,0 +1,15 @@
+# Render blueprint: New → Blueprint, pick this repository. Free plan, 512 MB RAM.
+# Publish the models first: python scripts/publish_assets.py YOUR-USERNAME/reviewlens-assets
+services:
+  - type: web
+    name: reviewlens
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: REVIEWLENS_ASSETS_REPO
+        value: prakarshawasthi68/reviewlens-assets
+      - key: TMDB_API_KEY
+        sync: false
+      - key: OMDB_API_KEY
+        sync: false

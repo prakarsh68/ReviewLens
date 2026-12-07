@@ -86,30 +86,36 @@ python -m reviewlens serve             # http://localhost:8000
 
 ## Deploy
 
-ReviewLens ships as one Docker image (`Dockerfile`): the React app is built and served by FastAPI. It needs about
-650 MB of RAM with the Keras models loaded, so the easiest free host is a **Hugging Face Space** (Docker, 16 GB RAM).
+ReviewLens ships as one Docker image (`Dockerfile`): the React app is built and served by FastAPI. By default the
+image leaves out TensorFlow and reads WordNet lemmas from a small exported table, so the whole site runs in about
+**350 MB of RAM** and fits **Render's free plan** (512 MB). Check a review then shows three models instead of five;
+everything else is the same. On a bigger host, build with `--build-arg DEEP_MODELS=1` for all five.
 
-1. Train once on your machine (`./run.sh` or `.\run.ps1`). The image uses your `models/` folder and
-   `data/processed/reviewlens.db` as they are.
-2. Create a free account at huggingface.co and an access token with **Write** access
-   (Settings → Access Tokens).
-3. Deploy:
+The trained models and corpus are too big for git, so they live in a free Hugging Face dataset repository that the
+container downloads from.
+
+1. **Publish the models** (once, and again after retraining). Train first with `./run.sh` or `.\run.ps1`, create a
+   free account at huggingface.co and a token with **Write** access (Settings → Access Tokens), then:
 
 ```bash
 pip install huggingface_hub
 hf auth login
-python scripts/deploy_space.py YOUR-USERNAME/reviewlens
+python scripts/publish_assets.py YOUR-USERNAME/reviewlens-assets
 ```
 
-The script creates the Space, uploads the code, models and corpus (about 400 MB), and stores `TMDB_API_KEY` and
-`OMDB_API_KEY` from your `.env` as private Space secrets. The app is live at
-`https://YOUR-USERNAME-reviewlens.hf.space` about 10 minutes later. Run the same command to redeploy.
-A free Space sleeps after two days without visitors and wakes on the next visit (about a minute). The live-review
-cache starts empty after each restart.
+   This uploads about 200 MB: the classic and topic models, the search index and the corpus without raw text.
+   If your username differs from the one in `render.yaml`, change `REVIEWLENS_ASSETS_REPO` there.
 
-Any other Docker host works too (Render, Railway, Fly.io, a VPS): build the image from a folder that has your
-`models/` and `data/processed/reviewlens.db`, give it at least 1 GB of RAM, and set the two API keys as environment
-variables. The container listens on `$PORT` (default 7860).
+2. **Create the site on Render.** Sign in at render.com with GitHub → **New → Blueprint** → pick this repository and
+   branch. Render reads `render.yaml` (free plan, Docker, health check) and asks for `TMDB_API_KEY` and
+   `OMDB_API_KEY`: paste your keys. The first build takes about 10 minutes; the site is then live at
+   `https://reviewlens-XXXX.onrender.com`. Every push to the branch redeploys it.
+
+A free Render service sleeps after 15 minutes without visitors and takes about a minute to wake. Its disk is
+temporary, so the live-review cache starts empty after each restart.
+
+Any other Docker host works the same way: set `REVIEWLENS_ASSETS_REPO` (or build from a folder that has your
+`models/` and `data/processed/reviewlens.db`) and the two API keys. The container listens on `$PORT` (default 7860).
 
 ```bash
 docker build -t reviewlens .

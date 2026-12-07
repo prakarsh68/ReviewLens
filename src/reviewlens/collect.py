@@ -156,6 +156,6 @@ def store_corpus(df: pd.DataFrame) -> int:
         return con.execute("SELECT COUNT(*) FROM reviews").fetchone()[0]
 
 
-def read_corpus(columns: str = "*", where: str = "") -> pd.DataFrame:
+def read_corpus(columns: str = "*", where: str = "", params: list | None = None) -> pd.DataFrame:
     with closing(connect()) as con:
-        return pd.read_sql_query(f"SELECT {columns} FROM reviews {where}", con)
+        return pd.read_sql_query(f"SELECT {columns} FROM reviews {where}", con, params=params)
