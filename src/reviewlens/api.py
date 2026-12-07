@@ -83,7 +83,8 @@ def _load_deep() -> None:
 @app.on_event("startup")
 def warm_up() -> None:
     preprocess.ensure_nltk()
-    threading.Thread(target=_load_deep, daemon=True).start()
+    if config.DEEP_MODELS:  # off on small hosts: TensorFlow alone needs ~350 MB of RAM
+        threading.Thread(target=_load_deep, daemon=True).start()
 
 
 def available_models() -> list[str]:
