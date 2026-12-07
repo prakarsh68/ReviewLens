@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { ArrowRight, Dices, ShieldCheck, Sparkles } from "lucide-react";
+import { Dices, ShieldCheck, Sparkles } from "lucide-react";
 import { get, MODEL_COLORS, NEG, POS, pct, post } from "../api";
 import { useAction } from "../useApi";
 import HighlightedText from "../components/HighlightedText";
@@ -212,7 +212,6 @@ export default function Analyze() {
                   </div>
                 ))}
               </div>
-              <a href="/app/search" className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-ink hover:underline">Open similar-review search <ArrowRight className="h-3.5 w-3.5" /></a>
             </Card>
               </div>}
               </Disclosure>

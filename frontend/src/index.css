@@ -120,7 +120,34 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   mask-image: radial-gradient(ellipse at 50% 30%, black 20%, transparent 70%);
 }
 
+/* cinema sidebar */
+.ticket {
+  -webkit-mask: radial-gradient(circle 7px at 0 50%, #0000 97%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 7px at 100% 50%, #0000 97%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle 7px at 0 50%, #0000 97%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 7px at 100% 50%, #0000 97%, #000) right / 51% 100% no-repeat;
+}
+.filmstrip { background: var(--surface-3); border-left: 1px solid var(--line); }
+.filmstrip::before {
+  content: ""; position: absolute; inset: 0; background: var(--bg);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='20'%3E%3Crect x='4' y='5' width='6' height='10' rx='1.5'/%3E%3C/svg%3E") repeat-y;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='20'%3E%3Crect x='4' y='5' width='6' height='10' rx='1.5'/%3E%3C/svg%3E") repeat-y;
+}
+.cinema-pattern {
+  background: var(--ink); opacity: .045;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='black' stroke-width='1.4'%3E%3Cpath d='M20 14l2 5 5 .5-4 3.5 1.2 5L20 25.5 15.8 28 17 23l-4-3.5 5-.5z'/%3E%3Crect x='70' y='58' width='26' height='18' rx='2'/%3E%3Cpath d='M70 63h26M70 71h26'/%3E%3Ccircle cx='30' cy='90' r='9'/%3E%3Ccircle cx='30' cy='90' r='2'/%3E%3Ccircle cx='96' cy='20' r='1.6' fill='black'/%3E%3C/svg%3E") repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='black' stroke-width='1.4'%3E%3Cpath d='M20 14l2 5 5 .5-4 3.5 1.2 5L20 25.5 15.8 28 17 23l-4-3.5 5-.5z'/%3E%3Crect x='70' y='58' width='26' height='18' rx='2'/%3E%3Cpath d='M70 63h26M70 71h26'/%3E%3Ccircle cx='30' cy='90' r='9'/%3E%3Ccircle cx='30' cy='90' r='2'/%3E%3Ccircle cx='96' cy='20' r='1.6' fill='black'/%3E%3C/svg%3E") repeat;
+}
+
+/* quote wall: two rows sliding in opposite directions, paused on hover */
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee { display: flex; width: max-content; animation: marquee var(--marquee-speed, 60s) linear infinite; }
+.marquee.reverse { animation-direction: reverse; }
+.marquee-row:hover .marquee { animation-play-state: paused; }
+.marquee-row { mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+
 @media (prefers-reduced-motion: reduce) {
+  .marquee { animation: none !important; flex-wrap: wrap; width: auto; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
   .reveal { opacity: 1; transform: none; }

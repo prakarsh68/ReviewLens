@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import __version__, classify, collect, config, embeddings, live, ngram, preprocess
+from . import __version__, classify, collect, config, live, preprocess
 from .clean import clean_report, clean_text
 
 M = config.MODELS_DIR
@@ -53,15 +53,6 @@ def vader():
 
 
 @lru_cache(maxsize=2)
-def w2v(kind: str):
-    from gensim.models import Word2Vec
-
-    p = M / f"w2v_{kind}.model"
-    if not p.exists():
-        raise HTTPException(503, "Word2Vec models are not trained yet")
-    return Word2Vec.load(str(p))
-
-
 @lru_cache(maxsize=1)
 def corpus():
     df = collect.read_corpus("id, clean, tokens, label, split")
@@ -110,24 +101,9 @@ class SentimentIn(TextIn):
     model: str = "logreg"
 
 
-class SearchIn(BaseModel):
-    query: str = Field(..., min_length=1, max_length=2_000)
-    k: int = Field(5, ge=1, le=25)
-    sentiment: int | None = None
-
-
-class AutocompleteIn(BaseModel):
-    text: str = Field("", max_length=5_000)
-    k: int = Field(5, ge=1, le=10)
-
-
 class ScrapeIn(BaseModel):
     url: str
     selector: str | None = None
-
-
-class PreprocessIn(TextIn):
-    stemming: bool = False
 
 
 # ------------------------------------------------------------------ helpers
@@ -227,45 +203,6 @@ def health():
             "models": available_models(), "deep_error": _deep.get("_error")}
 
 
-@app.get("/api/overview")
-def overview():
-    explore = _json("explore.json") or {}
-    classical = _json("classical.json") or {}
-    deep = _json("deep.json") or {}
-    results = {**classical.get("results", {}), **deep.get("results", {})}
-    best = max(results.items(), key=lambda kv: kv[1]["accuracy"]) if results else None
-    topics = _json("topics.json")
-    return {
-        "manifest": _json("manifest.json"),
-        "n_reviews": explore.get("n_reviews"),
-        "label_counts": explore.get("label_counts"),
-        "vocab_size": explore.get("vocab_size"),
-        "n_tokens": explore.get("n_tokens"),
-        "avg_length": (explore.get("length") or {}).get("mean"),
-        "best_model": {"model": best[0], **MODEL_INFO[best[0]], **best[1]} if best else None,
-        "models": [{"model": k, **MODEL_INFO[k], "accuracy": v["accuracy"], "f1": v["f1"]}
-                   for k, v in sorted(results.items(), key=lambda kv: -kv[1]["accuracy"])],
-        "topics": [{"label": lab, "share": t["share"], "positive_share": t["positive_share"]}
-                   for lab, t in zip(topic_labels("lda"), topics["methods"]["lda"]["topics"], strict=False)]
-        if topics else [],
-        "distinctive": explore.get("distinctive"),
-        "available_models": available_models(),
-    }
-
-
-@app.post("/api/clean")
-def api_clean(body: TextIn):
-    return clean_report(body.text)
-
-
-@app.post("/api/preprocess")
-def api_preprocess(body: PreprocessIn):
-    vocab = joblib.load(M / "vocab.joblib") if (M / "vocab.joblib").exists() else None
-    rep = preprocess.pipeline_report(clean_text(body.text), vocab)
-    rep["final"] = rep["stems"] if body.stemming else rep["lemmas"]
-    return rep
-
-
 @app.post("/api/sentiment")
 def api_sentiment(body: SentimentIn):
     clean = clean_text(body.text)
@@ -302,103 +239,6 @@ def api_analyze(body: TextIn):
         "highlights": highlights(clean, contrib),
         "topics": topic_mix(" ".join(tokens), "lda")[:5],
         "similar": search(clean, 3),
-    }
-
-
-@app.get("/api/explore")
-def api_explore():
-    data = _json("explore.json")
-    if not data:
-        raise HTTPException(503, "Run the training pipeline first")
-    return data
-
-
-@app.post("/api/search")
-def api_search(body: SearchIn):
-    t0 = time.perf_counter()
-    res = search(body.query, body.k, body.sentiment)
-    return {"query": body.query, "tokens": preprocess.preprocess(body.query), "results": res,
-            "ms": (time.perf_counter() - t0) * 1000, "corpus_size": int(model("search").matrix.shape[0])}
-
-
-@app.get("/api/tfidf-example")
-def api_tfidf_example():
-    return _json("tfidf_toy.json")
-
-
-@app.get("/api/topics")
-def api_topics():
-    data = _json("topics.json")
-    if not data:
-        raise HTTPException(503, "Run the training pipeline first")
-    for method in ("lda", "lsa"):
-        for t, lab in zip(data["methods"][method]["topics"], topic_labels(method), strict=False):
-            t["name"] = lab
-    return data
-
-
-@app.post("/api/topics/infer")
-def api_topics_infer(body: TextIn):
-    toks = " ".join(preprocess.preprocess(clean_text(body.text)))
-    return {"lda": topic_mix(toks, "lda"), "lsa": topic_mix(toks, "lsa")}
-
-
-@app.post("/api/autocomplete")
-def api_autocomplete(body: AutocompleteIn):
-    idx = model("ngram_index")
-    return ngram.suggest(idx, body.text, body.k)
-
-
-@app.get("/api/ngram")
-def api_ngram():
-    return _json("ngram.json")
-
-
-@app.get("/api/embeddings")
-def api_embeddings():
-    return _json("embeddings.json")
-
-
-@app.get("/api/embeddings/neighbours")
-def api_neighbours(word: str, k: int = 10):
-    out = {}
-    for kind in ("cbow", "skipgram"):
-        out[kind] = embeddings.neighbours(w2v(kind), word, k)
-    return {"word": word.lower().strip(), **out, "in_vocab": bool(out["cbow"])}
-
-
-@app.get("/api/embeddings/map")
-def api_embedding_map(kind: str = "skipgram", word: str = "", k: int = 10):
-    """Base map + the query word and its neighbours projected onto the same PCA axes."""
-    if kind not in ("cbow", "skipgram"):
-        raise HTTPException(400, "kind must be cbow or skipgram")
-    meta = _json("embeddings.json") or {}
-    base = [p["word"] for p in meta.get("map", {}).get(kind, [])]
-    model_ = w2v(kind)
-    extra = [word.lower().strip()] + [n["word"] for n in embeddings.neighbours(model_, word, k)] if word else []
-    return {"points": embeddings.projection(model_, base, extra)}
-
-
-@app.get("/api/embeddings/analogy")
-def api_analogy(positive: str, negative: str = "", kind: str = "skipgram"):
-    pos = [w.strip().lower() for w in positive.split(",") if w.strip()]
-    neg = [w.strip().lower() for w in negative.split(",") if w.strip()]
-    return {"results": embeddings.analogy(w2v(kind), pos, neg)}
-
-
-@app.get("/api/models")
-def api_models():
-    classical = _json("classical.json") or {}
-    deep = _json("deep.json") or {}
-    results = {**classical.get("results", {}), **deep.get("results", {})}
-    return {
-        "table": [{"model": k, **MODEL_INFO[k], **v} for k, v in
-                  sorted(results.items(), key=lambda kv: -kv[1]["accuracy"])],
-        "history": deep.get("history", {}),
-        "deep_config": deep.get("config"),
-        "errors": classical.get("errors"),
-        "top_features": classical.get("top_features"),
-        "split_sizes": classical.get("split_sizes"),
     }
 
 

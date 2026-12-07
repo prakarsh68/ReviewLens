@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  ArrowRight, Clapperboard, Code2, Layers, Quote, ScanText, Search, ShieldCheck, Sparkles, Zap,
+  ArrowRight, Clapperboard, Code2, Star, Quote, ScanText, Search, ShieldCheck, Sparkles, Zap,
 } from "lucide-react";
 import { pct, post } from "../api";
 import HighlightedText from "../components/HighlightedText";
@@ -74,11 +74,85 @@ function DemoCard() {
   );
 }
 
-const FEATURES = [
-  { icon: Clapperboard, title: "Every review, one page", text: "Search any film. User reviews, critics and IMDb, Rotten Tomatoes and Metacritic scores, gathered for you in seconds.", to: "/app/movies" },
-  { icon: Layers, title: "What people talk about", text: "See whether the acting, story, music or pacing landed, with real quotes for and against.", to: "/app/movies" },
-  { icon: Sparkles, title: "Check any review", text: "Paste a review and get a clear verdict, with the words that decided it highlighted.", to: "/app/analyze" },
+const QUOTES: { text: string; stars: number; pos: boolean }[] = [
+  { text: "The score stayed with me for days.", stars: 9, pos: true },
+  { text: "Two hours I will never get back.", stars: 3, pos: false },
+  { text: "The lead gives the performance of a lifetime.", stars: 10, pos: true },
+  { text: "Gorgeous to look at, empty underneath.", stars: 5, pos: false },
+  { text: "I laughed, I cried, I went back for a second viewing.", stars: 9, pos: true },
+  { text: "The plot twist was obvious from the first scene.", stars: 4, pos: false },
+  { text: "Every frame could hang in a gallery.", stars: 8, pos: true },
+  { text: "The middle act drags terribly.", stars: 5, pos: false },
+  { text: "A rare sequel that beats the original.", stars: 9, pos: true },
+  { text: "Clumsy dialogue and flat characters.", stars: 3, pos: false },
+  { text: "The ending genuinely surprised me.", stars: 8, pos: true },
+  { text: "Too long by at least forty minutes.", stars: 4, pos: false },
+  { text: "Funny, sharp and surprisingly moving.", stars: 9, pos: true },
+  { text: "The soundtrack does all the heavy lifting.", stars: 6, pos: false },
+  { text: "Best ensemble cast of the year.", stars: 10, pos: true },
+  { text: "Loud, messy and instantly forgettable.", stars: 2, pos: false },
 ];
+
+function QuoteRow({ quotes, speed, reverse }: { quotes: typeof QUOTES; speed: number; reverse?: boolean }) {
+  const card = (q: (typeof QUOTES)[number], i: number) => (
+    <figure key={i} className="mr-4 flex w-[330px] shrink-0 flex-col justify-between rounded-2xl border border-line bg-card px-5 py-4">
+      <Quote className="mb-2 h-4 w-4 text-accent-text opacity-70" />
+      <blockquote className="font-display text-[16px] leading-snug tracking-[-0.01em] text-ink">{q.text}</blockquote>
+      <figcaption className="mt-3 flex items-center justify-between text-[12px] text-subtle">
+        <span className="inline-flex items-center gap-1.5"><span className={q.pos ? "h-2 w-2 rounded-full bg-pos" : "h-2 w-2 rounded-full bg-neg"} />{q.pos ? "Positive" : "Negative"}</span>
+        <span className="inline-flex items-center gap-1"><Star className="h-3 w-3 fill-[var(--accent)] text-accent" />{q.stars}/10</span>
+      </figcaption>
+    </figure>
+  );
+  return (
+    <div className="marquee-row overflow-hidden">
+      <div className={reverse ? "marquee reverse" : "marquee"} style={{ ["--marquee-speed" as string]: `${speed}s` }}>
+        {quotes.map(card)}{quotes.map((q, i) => card(q, i + quotes.length))}
+      </div>
+    </div>
+  );
+}
+
+/** Static, illustrative mini version of a movie report. */
+function ReportPreview() {
+  const aspects = [["Acting", 92, true], ["Music & sound", 84, true], ["Pacing", 38, false]] as const;
+  return (
+    <div className="relative border-t border-line bg-raise p-7 sm:p-10 lg:border-l lg:border-t-0">
+      <div className="grid-bg pointer-events-none absolute inset-0 opacity-50" />
+      <div className="relative rounded-2xl border border-line bg-card p-6 shadow-[var(--shadow)] transition-transform duration-500 group-hover:-translate-y-1 group-hover:rotate-[-0.6deg]">
+        <div className="flex items-start gap-4">
+          <div className="grid h-[84px] w-[58px] shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#2a2a30] to-[#121214] text-[#fcd535]"><Clapperboard className="h-5 w-5" /></div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-subtle">Example report</div>
+            <div className="mt-1 font-display text-[19px] font-semibold tracking-[-0.02em] text-ink">Your next movie</div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {["TMDB", "IMDb", "Rotten Tomatoes", "Metacritic", "Wikipedia"].map((s) => (
+                <span key={s} className="rounded-md border border-line px-1.5 py-0.5 text-[10.5px] text-muted">{s}</span>
+              ))}
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="font-display text-[26px] font-semibold leading-none text-accent-text">Liked</div>
+            <div className="mt-1 text-[11.5px] text-subtle">68/100</div>
+          </div>
+        </div>
+        <div className="mt-6 flex h-2.5 gap-[2px] overflow-hidden rounded-full">
+          <div className="w-[62%] bg-pos" /><div className="w-[12%] bg-subtle" /><div className="flex-1 bg-neg" />
+        </div>
+        <div className="mt-6 space-y-3">
+          {aspects.map(([name, v, good]) => (
+            <div key={name} className="grid grid-cols-[110px_1fr_30px] items-center gap-3 text-[12.5px]">
+              <span className="text-ink-2">{name}</span>
+              <div className="h-1.5 overflow-hidden rounded-full bg-raise-2"><div className={good ? "h-full rounded-full bg-pos" : "h-full rounded-full bg-neg"} style={{ width: `${v}%` }} /></div>
+              <span className="text-right tabular-nums text-subtle">{v}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-5 border-t border-line pt-4 text-[13px] leading-relaxed text-muted">“Reviewers mostly like this film. The acting gets the most praise; the main complaint is the pacing.”</p>
+      </div>
+    </div>
+  );
+}
 
 const STEPS = [
   { n: "01", title: "Search a movie", text: "Type a title and press Enter." },
@@ -103,7 +177,6 @@ export default function Landing() {
             <a href="#how" className="transition hover:text-ink">How it works</a>
           </nav>
           <div className="flex items-center gap-2">
-            <Link to="/app/methodology" className="transition hover:text-ink">How the models work</Link>
             <a href="https://github.com/prakarsh68/ReviewLens" target="_blank" rel="noreferrer" className="hidden h-9 w-9 place-items-center rounded-xl border border-line bg-card text-muted transition hover:text-ink sm:grid" aria-label="GitHub"><Code2 className="h-4 w-4" /></a>
             <ThemeToggle />
             <Button size="sm" className="h-9 px-4" onClick={() => nav("/app")}>Open app <ArrowRight className="h-3.5 w-3.5" /></Button>
@@ -137,24 +210,35 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* features */}
-      <section id="features" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-28 sm:px-8">
-        <Reveal className="mx-auto mb-16 max-w-2xl text-center">
-          <div className="mb-3 text-[12px] font-semibold uppercase tracking-[0.18em] text-accent-text">Features</div>
-          <h2 className="font-display text-[38px] font-semibold leading-tight tracking-[-0.035em]">Everything a review can tell you</h2>
+      {/* feature: one large tile */}
+      <section id="features" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 pt-28 sm:px-8">
+        <Reveal className="mx-auto mb-14 max-w-2xl text-center">
+          <div className="mb-3 text-[12px] font-semibold uppercase tracking-[0.18em] text-accent-text">What you get</div>
+          <h2 className="font-display text-[38px] font-semibold leading-tight tracking-[-0.035em]">Every review, one page</h2>
           <p className="mt-4 text-[16px] leading-relaxed text-muted">Skip the hundreds of reviews. Get the answer.</p>
         </Reveal>
-        <div className="grid gap-5 md:grid-cols-3">
-          {FEATURES.map((f, i) => (
-            <Reveal key={f.title} delay={(i % 3) * 90}>
-              <Link to={f.to} className="group flex h-full flex-col rounded-2xl border border-line bg-card p-7 transition-all duration-300 hover:-translate-y-1 hover:border-accent/50 hover:shadow-[0_0_0_4px_var(--accent-soft)]">
-                <div className="mb-6 grid h-11 w-11 place-items-center rounded-xl bg-accent-soft text-accent-text transition group-hover:bg-accent group-hover:text-accent-ink"><f.icon className="h-5 w-5" /></div>
-                <h3 className="text-[16.5px] font-semibold tracking-[-0.01em] text-ink">{f.title}</h3>
-                <p className="mt-2 flex-1 text-[14px] leading-relaxed text-muted">{f.text}</p>
-                <span className="mt-6 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2 transition group-hover:gap-2.5 group-hover:text-accent-text">Open <ArrowRight className="h-3.5 w-3.5" /></span>
-              </Link>
-            </Reveal>
-          ))}
+        <Reveal>
+          <Link to="/app/movies" className="group grid overflow-hidden rounded-[28px] border border-line bg-card transition-all duration-300 hover:border-accent/60 hover:shadow-[0_0_0_6px_var(--accent-soft)] lg:grid-cols-[1fr_1.15fr]">
+            <div className="flex flex-col justify-center p-9 sm:p-12">
+              <div className="mb-6 grid h-11 w-11 place-items-center rounded-xl bg-accent text-accent-ink"><Clapperboard className="h-5 w-5" /></div>
+              <h3 className="font-display text-[28px] font-semibold leading-tight tracking-[-0.03em] text-ink">Search any film. Read the verdict, not the reviews.</h3>
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted">User reviews, critics and IMDb, Rotten Tomatoes and Metacritic scores, gathered in seconds. See what people praise, what they criticise, and how it compares.</p>
+              <span className="mt-8 inline-flex items-center gap-2 text-[14px] font-semibold text-accent-text transition-all group-hover:gap-3">Search a movie <ArrowRight className="h-4 w-4" /></span>
+            </div>
+            <ReportPreview />
+          </Link>
+        </Reveal>
+      </section>
+
+      {/* quote wall */}
+      <section className="py-24" aria-label="What reviewers say">
+        <Reveal className="mx-auto mb-10 max-w-[1200px] px-5 sm:px-8">
+          <h2 className="font-display text-[26px] font-semibold tracking-[-0.03em] text-ink">Thousands of opinions. One clear answer.</h2>
+          <p className="mt-2 text-[14px] text-muted">The kind of lines ReviewLens reads for you. <span className="text-subtle">(Sample quotes.)</span></p>
+        </Reveal>
+        <div className="space-y-4">
+          <QuoteRow quotes={QUOTES.slice(0, 8)} speed={70} />
+          <QuoteRow quotes={QUOTES.slice(8)} speed={80} reverse />
         </div>
       </section>
 

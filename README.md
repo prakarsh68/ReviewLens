@@ -85,10 +85,10 @@ python -m reviewlens serve             # http://localhost:8000
 
 ## What's inside
 
-The sidebar has the five user-facing tools: Home, Movie reviews, Compare movies, Check a review and Bulk analysis.
-The technical views (Text explorer, Similar reviews, Topics, Autocomplete, Word embeddings, Models, Methodology) are
-not in the sidebar; open them from **How the models work** in the landing-page footer, or at `/app/models`,
-`/app/topics`, `/app/embeddings` and so on.
+The app has five pages, all in a cinema-themed sidebar: Home, Movie reviews, Compare movies, Check a review and
+Bulk analysis. The trigram language model, Word2Vec embeddings and the full model comparison are still trained by
+the pipeline (`python -m reviewlens train`) and their results are in the tables above, but they have no page in the
+app: users see answers, not model internals.
 
 | View | What you see | Course topic |
 |---|---|---|
@@ -97,20 +97,12 @@ not in the sidebar; open them from **How the models work** in the landing-page f
 | **Home** | Movie search, this week's trending films (TMDB), popular match-ups and recently viewed movies | — |
 | **Check a review** | All five models' verdicts, word-level highlighting of what drove the verdict, the full preprocessing trace (tokens → lemmas → POS → integer encoding → padding), the topic mix and the closest reviews | 1.3, 2.1–2.7, 3.2–3.4, 4.1 |
 | **Bulk analysis** | Upload a CSV, scrape a URL (robots.txt respected) or paste reviews, and get a batch report: sentiment, themes, praised and criticised terms | 1.2 |
-| **Text explorer** | Word clouds, top and distinctive keywords, POS distribution, review lengths, stemming vs lemmatisation, bigrams | 2.1–2.4, 1.6 |
-| **Similar reviews** | TF-IDF + cosine search over 50k reviews, plus the slide's 3-document TF-IDF example reproduced exactly | 3.2 |
-| **Topics** | LDA and LSA side by side, a coherence sweep, sentiment per topic, and topic inference for any text | 3.4 |
-| **Autocomplete** | A trigram LM written from scratch, with ghost-text suggestions and a perplexity comparison | 3.1 |
-| **Word embeddings** | CBOW vs Skip-gram neighbours, a 2-D embedding map and vector arithmetic | 4.1 |
-| **Models** | The comparison table, confusion matrices, training curves, learned features and error analysis | 1.4, 1.5, 3.3, 4.1 |
-| **Methodology** | Pipeline, findings and the course coverage map | all |
 
 | | |
 |---|---|
 | ![Home](docs/screenshots/home.png) | ![Compare (light theme)](docs/screenshots/compare.png) |
 | ![Aspect sentiment (light theme)](docs/screenshots/movie-aspects.png) | ![Analyze](docs/screenshots/analyze.png) |
-| ![Models](docs/screenshots/models.png) | ![Topics (light theme)](docs/screenshots/topics.png) |
-| ![Embeddings](docs/screenshots/embeddings.png) | |
+| ![Landing page: feature tile and quote wall](docs/screenshots/landing-features.png) | |
 
 ## Architecture
 

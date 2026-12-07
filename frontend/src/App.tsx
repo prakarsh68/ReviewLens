@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import {
-  Clapperboard, Home, LayoutGrid, Menu, Sparkles, Swords, UploadCloud, X,
+  Clapperboard, Film, Home, Menu, MessageSquareQuote, Projector, Tickets, X,
 } from "lucide-react";
 import { get } from "./api";
 import { cx, LoadingBlock, Logo, ThemeToggle } from "./components/ui";
+import { CinemaArt } from "./components/CinemaArt";
 
 const Landing = lazy(() => import("./pages/Landing"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -12,36 +13,29 @@ const Movies = lazy(() => import("./pages/Movies"));
 const Compare = lazy(() => import("./pages/Compare"));
 const Analyze = lazy(() => import("./pages/Analyze"));
 const DataStudio = lazy(() => import("./pages/DataStudio"));
-const Explorer = lazy(() => import("./pages/Explorer"));
-const Search = lazy(() => import("./pages/Search"));
-const Topics = lazy(() => import("./pages/Topics"));
-const Autocomplete = lazy(() => import("./pages/Autocomplete"));
-const Embeddings = lazy(() => import("./pages/Embeddings"));
-const Models = lazy(() => import("./pages/Models"));
-const Methodology = lazy(() => import("./pages/Methodology"));
 
 const MAIN = [
-  { to: "/app", label: "Home", icon: LayoutGrid },
+  { to: "/app", label: "Home", icon: Projector },
   { to: "/app/movies", label: "Movie reviews", icon: Clapperboard, badge: "Live" },
-  { to: "/app/compare", label: "Compare movies", icon: Swords },
-  { to: "/app/analyze", label: "Check a review", icon: Sparkles },
-  { to: "/app/studio", label: "Bulk analysis", icon: UploadCloud },
+  { to: "/app/compare", label: "Compare movies", icon: Tickets },
+  { to: "/app/analyze", label: "Check a review", icon: MessageSquareQuote },
+  { to: "/app/studio", label: "Bulk analysis", icon: Film },
 ];
 
 type Item = { to: string; label: string; icon: typeof Home; badge?: string };
 
-function NavItem({ to, label, icon: Icon, badge, onNavigate, small }: Item & { onNavigate?: () => void; small?: boolean }) {
+/** The active page is drawn as a yellow cinema ticket with notched sides. */
+function NavItem({ to, label, icon: Icon, badge, onNavigate }: Item & { onNavigate?: () => void }) {
   return (
     <NavLink to={to} end={to === "/app"} onClick={onNavigate} className={({ isActive }) => cx(
-      "group relative flex items-center gap-3 rounded-xl px-3 font-medium transition-all duration-200",
-      small ? "py-2 text-[13px]" : "py-2.5 text-[14px]",
-      isActive ? "bg-raise text-ink" : "text-muted hover:bg-raise/60 hover:text-ink",
+      "group relative flex items-center gap-3 rounded-lg px-4 py-3 text-[14px] font-medium transition-all duration-300",
+      isActive ? "ticket bg-accent text-accent-ink shadow-[0_6px_20px_-8px_var(--accent)]" : "text-muted hover:bg-raise hover:text-ink",
     )}>
       {({ isActive }) => (<>
-        <span className={cx("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity", isActive ? "opacity-100" : "opacity-0")} />
-        <Icon className={cx(small ? "h-4 w-4" : "h-[18px] w-[18px]", isActive ? "text-accent-text" : "text-subtle group-hover:text-ink")} strokeWidth={1.8} />
-        <span className="flex-1">{label}</span>
-        {badge && <span className="rounded-md bg-accent px-1.5 py-[1px] text-[10px] font-bold uppercase tracking-wider text-accent-ink">{badge}</span>}
+        <Icon className={cx("h-[18px] w-[18px] shrink-0 transition-transform duration-300 group-hover:scale-110", isActive ? "" : "text-subtle group-hover:text-accent-text")} strokeWidth={isActive ? 2.1 : 1.8} />
+        <span className="flex-1 whitespace-nowrap">{label}</span>
+        {isActive && !badge && <span className="h-5 border-l-2 border-dashed border-black/25" />}
+        {badge && <span className={cx("rounded-md px-1.5 py-[1px] text-[10px] font-bold uppercase tracking-wider", isActive ? "bg-black text-[#fcd535]" : "bg-accent text-accent-ink")}>{badge}</span>}
       </>)}
     </NavLink>
   );
@@ -56,15 +50,23 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="flex h-full flex-col">
-      <Link to="/" onClick={onNavigate} className="flex h-[72px] items-center gap-3 px-6">
-        <Logo size={30} />
-        <span className="font-display text-[17px] font-semibold tracking-[-0.02em] text-ink">ReviewLens</span>
+    <div className="relative flex h-full flex-col overflow-hidden">
+      <div className="cinema-pattern pointer-events-none absolute inset-0" />
+      <div className="pointer-events-none absolute -left-20 -top-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,var(--glow)_0%,transparent_70%)]" />
+      <Link to="/" onClick={onNavigate} className="relative flex h-[76px] items-center gap-3 px-6">
+        <Logo size={32} />
+        <span className="font-display text-[18px] font-semibold tracking-[-0.02em] text-ink">ReviewLens</span>
       </Link>
-      <nav className="scrollbar-thin flex-1 overflow-y-auto px-3 pb-4 pt-2">
-        <div className="space-y-1">{MAIN.map((i) => <NavItem key={i.to} {...i} onNavigate={onNavigate} />)}</div>
+      <nav className="relative px-4 pt-3">
+        <div className="mb-3 flex items-center gap-2 px-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-subtle">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-neg" />Now showing
+        </div>
+        <div className="space-y-1.5">{MAIN.map((i) => <NavItem key={i.to} {...i} onNavigate={onNavigate} />)}</div>
       </nav>
-      <div className="flex items-center gap-2 border-t border-line px-4 py-4">
+      <div className="relative mt-auto px-6 pb-2">
+        <CinemaArt className="w-full text-accent-text opacity-80 [[data-theme=light]_&]:opacity-60" />
+      </div>
+      <div className="relative flex items-center gap-2 border-t border-line px-4 py-4">
         <div className="flex min-w-0 flex-1 items-center gap-2 text-[12px] font-medium text-muted">
           <span className={cx("h-2 w-2 rounded-full", online ? "bg-[#22c55e] shadow-[0_0_0_3px_rgba(34,197,94,0.18)]" : online === false ? "bg-neg" : "bg-subtle")} />
           {online ? "Ready" : online === false ? "Server offline" : "Connecting…"}
@@ -82,7 +84,7 @@ function AppShell() {
   useEffect(() => { window.scrollTo({ top: 0 }); }, [loc.pathname]);
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[256px] border-r border-line bg-card lg:block"><Sidebar /></aside>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] bg-card pr-[14px] lg:block"><Sidebar /><div className="filmstrip absolute inset-y-0 right-0 w-[14px]" /></aside>
       <div className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-canvas/85 px-4 backdrop-blur-xl lg:hidden">
         <Link to="/" className="flex items-center gap-2"><Logo size={26} /><span className="font-display font-semibold">ReviewLens</span></Link>
         <button onClick={() => setOpen(true)} className="rounded-lg p-2 text-ink hover:bg-raise" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
@@ -94,7 +96,7 @@ function AppShell() {
           <Sidebar onNavigate={() => setOpen(false)} />
         </div>
       </div>
-      <main className="lg:pl-[256px]">
+      <main className="lg:pl-[264px]">
         <div key={loc.pathname} className="fade-up mx-auto max-w-[1180px] px-5 py-10 sm:px-8 lg:px-12 lg:py-14">
           <Suspense fallback={<LoadingBlock rows={3} />}>
             <Routes>
@@ -103,14 +105,6 @@ function AppShell() {
               <Route path="compare" element={<Compare />} />
               <Route path="analyze" element={<Analyze />} />
               <Route path="studio" element={<DataStudio />} />
-              {/* Technical pages for the course, reachable from the landing-page footer, not the sidebar. */}
-              <Route path="explorer" element={<Explorer />} />
-              <Route path="search" element={<Search />} />
-              <Route path="topics" element={<Topics />} />
-              <Route path="autocomplete" element={<Autocomplete />} />
-              <Route path="embeddings" element={<Embeddings />} />
-              <Route path="models" element={<Models />} />
-              <Route path="methodology" element={<Methodology />} />
               <Route path="*" element={<Navigate to="/app" replace />} />
             </Routes>
           </Suspense>
