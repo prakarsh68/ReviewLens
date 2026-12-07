@@ -4,8 +4,10 @@ import {
   Clapperboard, Film, Home, Menu, MessageSquareQuote, Projector, Tickets, X,
 } from "lucide-react";
 import { get } from "./api";
-import { cx, LoadingBlock, Logo, ThemeToggle } from "./components/ui";
+import { Brand, cx, LoadingBlock, ThemeToggle } from "./components/ui";
 import { CinemaArt } from "./components/CinemaArt";
+import { Avatar, PROFILE } from "./components/Profile";
+import { RouteTransition, ScrollTop } from "./components/Transitions";
 
 const Landing = lazy(() => import("./pages/Landing"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -13,6 +15,7 @@ const Movies = lazy(() => import("./pages/Movies"));
 const Compare = lazy(() => import("./pages/Compare"));
 const Analyze = lazy(() => import("./pages/Analyze"));
 const DataStudio = lazy(() => import("./pages/DataStudio"));
+const Profile = lazy(() => import("./pages/Profile"));
 
 const MAIN = [
   { to: "/app", label: "Home", icon: Projector },
@@ -54,8 +57,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="cinema-pattern pointer-events-none absolute inset-0" />
       <div className="pointer-events-none absolute -left-20 -top-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,var(--glow)_0%,transparent_70%)]" />
       <Link to="/" onClick={onNavigate} className="relative flex h-[76px] items-center gap-3 px-6">
-        <Logo size={32} />
-        <span className="font-display text-[18px] font-semibold tracking-[-0.02em] text-ink">ReviewLens</span>
+        <Brand size={34} />
       </Link>
       <nav className="relative px-4 pt-3">
         <div className="mb-3 flex items-center gap-2 px-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-subtle">
@@ -67,11 +69,16 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <CinemaArt className="w-full text-accent-text opacity-80 [[data-theme=light]_&]:opacity-60" />
       </div>
       <div className="relative flex items-center gap-2 border-t border-line px-4 py-4">
-        <div className="flex min-w-0 flex-1 items-center gap-2 text-[12px] font-medium text-muted">
-          <span className={cx("h-2 w-2 rounded-full", online ? "bg-[#22c55e] shadow-[0_0_0_3px_rgba(34,197,94,0.18)]" : online === false ? "bg-neg" : "bg-subtle")} />
-          {online ? "Ready" : online === false ? "Server offline" : "Connecting…"}
-        </div>
-        <Link to="/" onClick={onNavigate} title="Home" className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-card text-muted transition hover:text-ink"><Home className="h-4 w-4" /></Link>
+        <NavLink to="/app/profile" onClick={onNavigate} className={({ isActive }) => cx("flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1.5 transition hover:bg-raise", isActive && "bg-raise")}>
+          <Avatar size={34} />
+          <span className="min-w-0">
+            <span className="block truncate text-[13px] font-semibold text-ink">{PROFILE.name}</span>
+            <span className="flex items-center gap-1.5 text-[11.5px] text-subtle">
+              <span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-[#22c55e]" : online === false ? "bg-neg" : "bg-subtle")} />
+              {online ? "Online" : online === false ? "Server offline" : "Connecting…"}
+            </span>
+          </span>
+        </NavLink>
         <ThemeToggle />
       </div>
     </div>
@@ -86,7 +93,7 @@ function AppShell() {
     <div className="min-h-screen">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] bg-card pr-[14px] lg:block"><Sidebar /><div className="filmstrip absolute inset-y-0 right-0 w-[14px]" /></aside>
       <div className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-canvas/85 px-4 backdrop-blur-xl lg:hidden">
-        <Link to="/" className="flex items-center gap-2"><Logo size={26} /><span className="font-display font-semibold">ReviewLens</span></Link>
+        <Link to="/" className="flex items-center"><Brand size={28} /></Link>
         <button onClick={() => setOpen(true)} className="rounded-lg p-2 text-ink hover:bg-raise" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
       </div>
       <div className={cx("fixed inset-0 z-40 transition lg:hidden", open ? "pointer-events-auto" : "pointer-events-none")}>
@@ -104,6 +111,7 @@ function AppShell() {
               <Route path="movies" element={<Movies />} />
               <Route path="compare" element={<Compare />} />
               <Route path="analyze" element={<Analyze />} />
+              <Route path="profile" element={<Profile />} />
               <Route path="studio" element={<DataStudio />} />
               <Route path="*" element={<Navigate to="/app" replace />} />
             </Routes>
@@ -117,6 +125,8 @@ function AppShell() {
 export default function App() {
   return (
     <Suspense fallback={<div className="min-h-screen bg-canvas" />}>
+      <RouteTransition />
+      <ScrollTop />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/app/*" element={<AppShell />} />

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  ArrowRight, Clapperboard, Code2, Star, Quote, ScanText, Search, ShieldCheck, Sparkles, Zap,
+  ArrowRight, Clapperboard, Code2, Heart, Star, Quote, Search, Tickets,
 } from "lucide-react";
 import { pct, post } from "../api";
 import HighlightedText from "../components/HighlightedText";
-import { Badge, Button, Logo, PolarityBar, Reveal, ThemeToggle } from "../components/ui";
+import { Brand, Button, PolarityBar, Reveal, ThemeToggle } from "../components/ui";
+import { ProfileButton } from "../components/Profile";
 
 const DEMOS = [
   "The cinematography is breathtaking and the lead performance is unforgettable. A must-see.",
@@ -171,7 +172,7 @@ export default function Landing() {
       {/* nav */}
       <header className="sticky top-0 z-30 border-b border-line/60 bg-canvas/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-5 sm:px-8">
-          <Link to="/" className="flex items-center gap-2.5"><Logo size={30} /><span className="font-display text-[17px] font-semibold tracking-[-0.02em]">ReviewLens</span></Link>
+          <Link to="/" className="flex items-center"><Brand size={32} /></Link>
           <nav className="hidden items-center gap-8 text-[13.5px] font-medium text-muted md:flex">
             <a href="#features" className="transition hover:text-ink">Features</a>
             <a href="#how" className="transition hover:text-ink">How it works</a>
@@ -179,7 +180,7 @@ export default function Landing() {
           <div className="flex items-center gap-2">
             <a href="https://github.com/prakarsh68/ReviewLens" target="_blank" rel="noreferrer" className="hidden h-9 w-9 place-items-center rounded-xl border border-line bg-card text-muted transition hover:text-ink sm:grid" aria-label="GitHub"><Code2 className="h-4 w-4" /></a>
             <ThemeToggle />
-            <Button size="sm" className="h-9 px-4" onClick={() => nav("/app")}>Open app <ArrowRight className="h-3.5 w-3.5" /></Button>
+            <ProfileButton />
           </div>
         </div>
       </header>
@@ -189,7 +190,6 @@ export default function Landing() {
         <div className="grid-bg pointer-events-none absolute inset-0 -z-10" />
         <div className="mx-auto grid max-w-[1200px] items-center gap-14 px-5 pb-24 pt-16 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:pb-32 lg:pt-24">
           <div className="fade-up">
-            <Badge tone="accent" className="mb-6 px-3 py-1 text-[12.5px]"><Zap className="h-3.5 w-3.5" /> NLP & text mining, end to end</Badge>
             <h1 className="font-display text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-ink sm:text-[64px]">
               Read every review.<br /><span className="text-accent-text">In seconds.</span>
             </h1>
@@ -201,10 +201,6 @@ export default function Landing() {
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a movie, e.g. Interstellar" className="h-11 min-w-0 flex-1 bg-transparent text-[15.5px] text-ink outline-none placeholder:text-subtle" />
               <Button type="submit" size="md" className="h-11 px-5">Analyze <ArrowRight className="h-4 w-4" /></Button>
             </form>
-            <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-subtle">
-              <button onClick={() => nav("/app/analyze")} className="inline-flex items-center gap-1.5 font-medium text-ink-2 transition hover:text-ink"><Sparkles className="h-4 w-4 text-accent-text" />Analyze your own text</button>
-              <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4" />PII masked automatically</span>
-            </div>
           </div>
           <div className="fade-up [animation-delay:150ms]"><DemoCard /></div>
         </div>
@@ -223,7 +219,6 @@ export default function Landing() {
               <div className="mb-6 grid h-11 w-11 place-items-center rounded-xl bg-accent text-accent-ink"><Clapperboard className="h-5 w-5" /></div>
               <h3 className="font-display text-[28px] font-semibold leading-tight tracking-[-0.03em] text-ink">Search any film. Read the verdict, not the reviews.</h3>
               <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted">User reviews, critics and IMDb, Rotten Tomatoes and Metacritic scores, gathered in seconds. See what people praise, what they criticise, and how it compares.</p>
-              <span className="mt-8 inline-flex items-center gap-2 text-[14px] font-semibold text-accent-text transition-all group-hover:gap-3">Search a movie <ArrowRight className="h-4 w-4" /></span>
             </div>
             <ReportPreview />
           </Link>
@@ -234,7 +229,7 @@ export default function Landing() {
       <section className="py-24" aria-label="What reviewers say">
         <Reveal className="mx-auto mb-10 max-w-[1200px] px-5 sm:px-8">
           <h2 className="font-display text-[26px] font-semibold tracking-[-0.03em] text-ink">Thousands of opinions. One clear answer.</h2>
-          <p className="mt-2 text-[14px] text-muted">The kind of lines ReviewLens reads for you. <span className="text-subtle">(Sample quotes.)</span></p>
+          <p className="mt-2 text-[14px] text-muted">The kind of lines ReviewLens reads for you.</p>
         </Reveal>
         <div className="space-y-4">
           <QuoteRow quotes={QUOTES.slice(0, 8)} speed={70} />
@@ -271,18 +266,19 @@ export default function Landing() {
             <button onClick={() => nav("/app/movies")} className="inline-flex h-12 items-center gap-2 rounded-xl bg-[#0a0a0a] px-6 text-[15px] font-semibold text-[#fcd535] transition hover:opacity-90 active:scale-[0.98]">
               <Clapperboard className="h-4 w-4" /> Search a movie
             </button>
-            <button onClick={() => nav("/app")} className="inline-flex h-12 items-center gap-2 rounded-xl border border-black/20 px-6 text-[15px] font-semibold transition hover:bg-black/5 active:scale-[0.98]">
-              <ScanText className="h-4 w-4" /> Open the app
+            <button onClick={() => nav("/app/compare")} className="inline-flex h-12 items-center gap-2 rounded-xl border border-black/20 px-6 text-[15px] font-semibold transition hover:bg-black/5 active:scale-[0.98]">
+              <Tickets className="h-4 w-4" /> Compare two movies
             </button>
           </div>
         </Reveal>
       </section>
 
       <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-5 py-8 text-[13px] text-subtle sm:px-8">
-          <div className="flex items-center gap-2.5"><Logo size={22} /><span>ReviewLens · NLP & Text Mining (Chapter 7)</span></div>
-          <div className="flex items-center gap-6">
-            <span>Data: IMDB 50k · TMDB · OMDb · Wikipedia</span>
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-6 px-5 py-10 sm:px-8">
+          <Brand size={26} />
+          <p className="font-display text-[15px] italic tracking-[-0.01em] text-muted">“Every film deserves a second opinion.”</p>
+          <div className="flex items-center gap-5 text-[13px] text-subtle">
+            <span className="inline-flex items-center gap-1.5">Made with <Heart className="h-3.5 w-3.5 fill-[var(--neg)] text-neg" /> and a lot of popcorn</span>
             <a href="https://github.com/prakarsh68/ReviewLens" target="_blank" rel="noreferrer" className="transition hover:text-ink">GitHub</a>
           </div>
         </div>

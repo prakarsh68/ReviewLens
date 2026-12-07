@@ -323,14 +323,26 @@ export function Empty({ icon, title, text, children }: { icon?: ReactNode; title
   );
 }
 
+/** "RL" monogram on a yellow film frame, with sprocket holes along the top and bottom. */
 export function Logo({ size = 32 }: { size?: number }) {
   return (
-    <div className="grid place-items-center rounded-[10px] bg-accent" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 32 32" style={{ width: size * 0.62, height: size * 0.62 }}>
-        <circle cx="14" cy="14" r="7" fill="none" stroke="#0a0a0a" strokeWidth="3" />
-        <path d="M19.5 19.5l6 6" stroke="#0a0a0a" strokeWidth="3" strokeLinecap="round" />
-        <circle cx="14" cy="14" r="2.4" fill="#0a0a0a" />
-      </svg>
-    </div>
+    <svg viewBox="0 0 40 40" width={size} height={size} role="img" aria-label="ReviewLens" className="shrink-0 drop-shadow-[0_4px_14px_rgba(252,213,53,0.25)]">
+      <rect width="40" height="40" rx="10" fill="#fcd535" />
+      {[7, 14, 21, 28].map((x) => <rect key={`t${x}`} x={x} y="3.2" width="4" height="2.6" rx="0.8" fill="#0a0a0a" opacity=".85" />)}
+      {[7, 14, 21, 28].map((x) => <rect key={`b${x}`} x={x} y="34.2" width="4" height="2.6" rx="0.8" fill="#0a0a0a" opacity=".85" />)}
+      <text x="20" y="29.2" textAnchor="middle" fontFamily="'Bebas Neue', Impact, sans-serif" fontSize="24" letterSpacing="0.5" fill="#0a0a0a">RL</text>
+    </svg>
+  );
+}
+
+/** Logo plus the "ReviewLens" wordmark in the poster-style display face. */
+export function Brand({ size = 32, className }: { size?: number; className?: string }) {
+  return (
+    <span className={cx("inline-flex items-center gap-2.5", className)}>
+      <Logo size={size} />
+      <span className="font-brand leading-none tracking-[0.06em] text-ink" style={{ fontSize: size * 0.82 }}>
+        Review<span className="text-accent-text">Lens</span>
+      </span>
+    </span>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  ArrowLeft, CheckCircle2, Clapperboard, ExternalLink, KeyRound, RefreshCw, Search as SearchIcon, Star, Swords, ThumbsDown, ThumbsUp, XCircle,
+  ArrowLeft, CheckCircle2, Clapperboard, ExternalLink, RefreshCw, Search as SearchIcon, Star, Swords, ThumbsDown, ThumbsUp, XCircle,
 } from "lucide-react";
 import { get, num, pct } from "../api";
 import { useApi } from "../useApi";
@@ -30,7 +30,6 @@ function SearchView() {
   const [source, setSource] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const status = useApi("live-status", () => get("/live/status"));
   const inputRef = useRef<HTMLInputElement>(null);
 
   const run = (query: string) => {
@@ -45,7 +44,6 @@ function SearchView() {
   };
   useEffect(() => { if (initial) run(initial); else inputRef.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const s = status.data;
   return (
     <>
       <PageHeader eyebrow="Live data" title="What do people think of it?"
@@ -58,27 +56,6 @@ function SearchView() {
           className="h-12 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-subtle" />
         <Button type="submit" size="lg" disabled={loading || !q.trim()}>{loading ? <Spinner /> : null}Search</Button>
       </form>
-
-      {s && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
-          <span className="mr-1">Sources</span>
-          {[["TMDB", s.tmdb, "user reviews"], ["OMDb", s.omdb, "IMDb · RT · Metacritic"], ["Wikipedia", s.wikipedia, "critics"]].map(([n, ok, d]) => (
-            <Badge key={n as string} tone={ok ? "outline" : "neutral"} className={ok ? "" : "opacity-60"}>
-              {ok ? <CheckCircle2 className="h-3.5 w-3.5 text-[#22c55e]" /> : <XCircle className="h-3.5 w-3.5" />}{n as string} <span className="text-subtle">· {d as string}</span>
-            </Badge>
-          ))}
-          {s.demo && <Badge tone="accent">Offline demo: sample data only</Badge>}
-        </div>
-      )}
-      {s && (!s.tmdb || !s.omdb) && !s.demo && (
-        <div className="mt-5 flex gap-4 rounded-2xl border border-accent/30 bg-accent-soft px-5 py-4 text-[13.5px] leading-relaxed text-ink-2">
-          <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-accent-text" />
-          <div>
-            <div className="font-semibold text-ink">Add free API keys for the full picture</div>
-            Without keys ReviewLens uses Wikipedia only. Copy <code className="rounded bg-raise px-1 font-mono text-[12px]">.env.example</code> to <code className="rounded bg-raise px-1 font-mono text-[12px]">.env</code> in the project folder, paste a TMDB key (themoviedb.org → Settings → API) and an OMDb key (omdbapi.com/apikey.aspx), then restart the API.
-          </div>
-        </div>
-      )}
 
       <div className="mt-10">
         {error && <ErrorNote message={error} />}
