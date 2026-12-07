@@ -1,0 +1,6 @@
+Metadata-Version: 2.4
+Name: reviewlens
+Version: 1.0.0
+Summary: Review intelligence: sentiment, topics, search and autocomplete built from classical NLP and deep learning.
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown

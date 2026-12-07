@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-ink: #111318;
+  --color-ink-2: #2b2f38;
+  --color-muted: #5d6270;
+  --color-subtle: #8a8f9b;
+  --color-line: #e7e8ec;
+  --color-line-2: #f0f1f4;
+  --color-canvas: #f7f7f8;
+  --color-card: #ffffff;
+
+  /* data colours: polarity pair (blue = positive, orange = negative), CVD-safe */
+  --color-pos: #257de0;
+  --color-pos-soft: #e8f1fc;
+  --color-neg: #e8652a;
+  --color-neg-soft: #fdeee6;
+  --color-s3: #00a383;
+  --color-s4: #d99500;
+  --color-s5: #6a4ce2;
+}
+
+html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body { @apply bg-canvas text-ink font-sans; font-feature-settings: "cv11", "ss01"; }
+::selection { background: #dbe7fb; }
+
+.scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: #dcdde2; border-radius: 8px; }
+
+@keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+.skeleton {
+  background: linear-gradient(90deg, #f0f1f4 0px, #f7f7f9 80px, #f0f1f4 160px);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s infinite linear;
+  border-radius: 8px;
+}
+@keyframes fadeup { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.fade-up { animation: fadeup .35s ease-out both; }
+
+.recharts-wrapper *:focus { outline: none; }
