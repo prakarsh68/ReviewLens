@@ -80,6 +80,21 @@ def test_missing_source_is_reported_not_fatal(monkeypatch):
     assert rep["analysis"]["n"] == 12
 
 
+def test_empty_report_from_failing_sources_is_not_cached(monkeypatch):
+    def down(*a, **k):
+        raise live.LiveError("could not reach the source")
+
+    reviews, find = live.tmdb_reviews, live.wiki_find_page
+    monkeypatch.setattr(live, "tmdb_reviews", down)
+    monkeypatch.setattr(live, "wiki_find_page", down)
+    rep = live.report("tmdb:900001", fake_predict)
+    assert rep["analysis"]["n"] == 0 and "_no_cache" not in rep
+    monkeypatch.setattr(live, "tmdb_reviews", reviews)
+    monkeypatch.setattr(live, "wiki_find_page", find)
+    rep = live.report("tmdb:900001", fake_predict)  # sources back: fetched again, not the empty copy
+    assert rep["cached"] is False and rep["analysis"]["n"] > 0
+
+
 def test_score_normalisation_edge_cases():
     assert live._normalise_score("N/A") is None
     assert live._normalise_score("3.5/5") == 70.0

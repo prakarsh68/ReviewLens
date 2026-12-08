@@ -161,8 +161,9 @@ def cached(key: str, ttl_hours: float, fn: Callable[[], dict], refresh: bool = F
                 out["cached"] = True
                 return out
         out = fn()
-        con.execute("INSERT OR REPLACE INTO live_cache VALUES (?, ?, ?)", (key, json.dumps(out), time.time()))
-        con.commit()
+        if not out.pop("_no_cache", False):  # a result spoiled by a failing source is not kept
+            con.execute("INSERT OR REPLACE INTO live_cache VALUES (?, ?, ?)", (key, json.dumps(out), time.time()))
+            con.commit()
         out["cached"] = False
         return out
 
@@ -679,7 +680,9 @@ def report(movie_id: str, predict: PredictFn, topics: TopicFn | None = None, ref
 
         store_reviews(movie_id, reviews)
         analysis = analyse(reviews, predict, topics)
+        failed = any(not st.get("ok") for st in src_status.values())
         return {
+            "_no_cache": failed and analysis["n"] == 0,
             "id": movie_id, "movie": movie, "source_status": src_status,
             "fetched_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
             "analysis": analysis,
