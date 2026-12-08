@@ -145,6 +145,92 @@ app: users see answers, not model internals.
 | ![Compare (light theme)](docs/screenshots/compare.png) | ![Analyze](docs/screenshots/analyze.png) |
 | ![Landing page: feature tile and quote wall](docs/screenshots/landing-features.png) | |
 
+## How it works: the pipeline
+
+ReviewLens has two halves. **Training** runs once (`python -m reviewlens train`): it learns from 50,000 labelled
+reviews and saves the models to `models/`. **The app** runs on every visit: it loads those models and applies them to
+new reviews. New text always goes through the same cleaning and preprocessing as the training data.
+
+### Part A: training (offline, once)
+
+| Step | Module | What happens |
+|---|---|---|
+| 1. Collect | `collect.py` | Load IMDB 50k (25k positive, 25k negative) into SQLite |
+| 1. Clean | `clean.py` | Regex: strip HTML and URLs, mask e-mails and phone numbers, squash repeated characters |
+| 2. Preprocess | `preprocess.py` | Tokenise → expand `n't` to `not` → remove stop words (negations kept) → lemmatise → POS tag; for the neural nets: 20,000-word vocabulary → integer encoding → pad to 250 |
+| Split | `pipeline.py` | 40,000 reviews to train, 10,000 held out to test (stratified) |
+| 3. Features | `features.py` | Bag of words and TF-IDF (uni + bigrams, so `not good` is one feature); TF-IDF search index for cosine similarity |
+| 4. Classify | `classify.py` | Naive Bayes (BOW), Logistic Regression (TF-IDF), VADER (rules, no training) |
+| 5. Topics | `topics.py` | LSA and LDA; k = 5, 8, 10, 15 compared by c_v coherence, k = 10 kept, topics named by hand |
+| 6. Language model | `ngram.py` | Uni/bi/trigram counts, add-one vs interpolated smoothing, perplexity, next-word autocomplete |
+| 7a. Embeddings | `embeddings.py` | Word2Vec CBOW and Skip-gram |
+| 7b. Deep learning | `deep.py` | LSTM and CNN + LSTM on the padded sequences |
+| 9. Evaluate | `evaluate.py` | Accuracy, F1, confusion matrices, error analysis |
+
+```
+IMDB 50k → collect → clean → preprocess ─┬─ BOW / TF-IDF ─┬─ Naive Bayes, Logistic Regression (+ VADER)
+                                         │                ├─ LSA / LDA topics
+                                         │                └─ search index (cosine similarity)
+                                         ├─ n-gram language model
+                                         ├─ Word2Vec
+                                         └─ integer encoding + padding ── LSTM, CNN + LSTM
+                                                                │
+                                                     models/  (→ Hugging Face dataset for deployment)
+```
+
+### Part B: the app (every request)
+
+```
+Browser (React) ──► FastAPI (api.py, models loaded once at start) ──► JSON ──► charts, scores, quotes
+```
+
+**Movie reviews**
+
+1. Search: TMDB returns matching films (Wikipedia if there is no TMDB key).
+2. Collect: up to 100 TMDB user reviews, IMDb / Rotten Tomatoes / Metacritic scores from OMDb and the critical-response
+   section of the film's Wikipedia page.
+3. Clean and preprocess every review.
+4. Logistic Regression gives each review P(positive): ≥ 0.65 positive, ≤ 0.35 negative, otherwise mixed. This gives
+   the split and the 0–100 ReviewLens score.
+5. Aspects: reviews are split into sentences. Sentences that mention an aspect word (acting, plot, soundtrack…) are
+   scored, and each aspect gets the average.
+6. Critics vs audience: the same scores, split into Wikipedia critics and TMDB users.
+7. Spoiler shield: regex finds warnings and plot reveals; those reviews are blurred and never quoted.
+8. Praised and criticised words (log-odds) and LDA themes. The result is cached in SQLite for 6 hours.
+
+**Compare movies** runs the movie report for both films, then compares them aspect by aspect (an aspect needs at least
+two mentions in each film) and writes a one-line bottom line.
+
+**Check a review** runs one review through every step and shows each one:
+- the preprocessing trace (tokens → lemmas → POS → integer codes → padding);
+- every model's verdict, so rule-based, statistical and deep learning can be compared;
+- the words that drove the verdict (TF-IDF weight × LR coefficient);
+- the LDA topic mix;
+- the closest corpus reviews by cosine similarity.
+
+**Bulk analysis** takes a CSV, a scraped URL (robots.txt checked first) or pasted text. Every review is cleaned and
+scored, then the page reports the sentiment split, themes, praised and criticised terms, and the accuracy against the
+file's own labels when it has them.
+
+### The models in one line each
+
+| Model | Type | Main idea |
+|---|---|---|
+| Logistic Regression | Statistical | Each word and word pair gets a learned weight; the weighted sum of the TF-IDF values gives a probability through a sigmoid. Best accuracy and fully explainable, so the app uses it for live scoring |
+| CNN + LSTM | Deep learning | The convolution spots short phrases (“not worth it”), max-pooling keeps the strongest signals, and the LSTM reads them in order |
+| LSTM | Deep learning | Reads the review word by word and keeps a memory, with gates that decide what to remember and what to forget. It captures word order, but 40k reviews on a CPU is not enough to beat TF-IDF |
+| Naive Bayes | Statistical | Counts how often each word appears in positive and in negative reviews, assumes the words are independent, and picks the more likely class. Fastest baseline |
+| VADER | Rule-based | No training: a human-rated word lexicon plus rules for negation, intensifiers, caps, “!” and “but”. Built for short social-media text, so it is weakest on long movie reviews |
+
+### Deployment
+
+Render builds the `Dockerfile` in three steps:
+1. builds the React app;
+2. installs Python;
+3. downloads the trained models from the Hugging Face dataset.
+
+It then starts FastAPI. The API keys come from Render's environment settings, never from git.
+
 ## Architecture
 
 ```
